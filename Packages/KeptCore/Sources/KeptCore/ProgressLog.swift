@@ -2,8 +2,9 @@ import Foundation
 
 /// One line of a progress log. See docs/format.md.
 public struct ProgressEvent: Hashable, Sendable {
-    public enum Kind: String, Sendable {
+    public enum Kind: Hashable, Sendable {
         case aside
+        case review(Grade)
     }
 
     public var at: Date
@@ -32,7 +33,7 @@ public enum ProgressLog {
             guard let raw = try? decoder.decode(RawEvent.self, from: line),
                   let at = raw.at.flatMap(Timestamp.parse),
                   let card = raw.card.flatMap(CardID.init),
-                  let kind = raw.type.flatMap(ProgressEvent.Kind.init(rawValue:))
+                  let kind = raw.kind
             else { continue }
             events.append(ProgressEvent(at: at, card: card, kind: kind))
         }
@@ -41,8 +42,12 @@ public enum ProgressLog {
 
     /// One complete line, ending with `\n`.
     public static func line(for event: ProgressEvent) -> Data {
-        // Card ids and kinds hold only characters that need no JSON escaping.
-        Data("{\"at\":\"\(Timestamp.format(event.at))\",\"card\":\"\(event.card.rawValue)\",\"type\":\"\(event.kind.rawValue)\"}\n".utf8)
+        // Card ids hold only characters that need no JSON escaping.
+        let fields = switch event.kind {
+        case .aside: #""type":"aside""#
+        case .review(let grade): #""type":"review","grade":\#(grade.rawValue)"#
+        }
+        return Data("{\"at\":\"\(Timestamp.format(event.at))\",\"card\":\"\(event.card.rawValue)\",\(fields)}\n".utf8)
     }
 
     /// All devices' events in one order that every device computes alike:
@@ -68,6 +73,15 @@ private struct RawEvent: Decodable {
     var at: String?
     var card: String?
     var type: String?
+    var grade: Int?
+
+    var kind: ProgressEvent.Kind? {
+        switch type {
+        case "aside": .aside
+        case "review": grade.flatMap(Grade.init(rawValue:)).map(ProgressEvent.Kind.review)
+        default: nil
+        }
+    }
 }
 
 /// ISO 8601, UTC, milliseconds: `2026-12-05T09:14:03.120Z`.

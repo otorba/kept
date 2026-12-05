@@ -1,7 +1,8 @@
-# Scheduler (proposal, waiting for the owner)
+# Scheduler
 
-The algorithm is FSRS-6 (decided 2026-12-05). This file proposes how it maps to Kept. Nothing here is built
-until the owner approves it.
+The algorithm is FSRS-6. The owner approved this mapping on 2026-12-05. Built so far: review events, FSRS,
+replay and levels (`KeptCore/FSRS.swift`). Sort, restore, the set-aside check and the queue come with their
+screens.
 
 ## 1. The log stores answers, not state
 
@@ -69,3 +70,14 @@ during a sort, the one held answer is lost.
 - Due cards: in review or relearning, due before the next 04:00. At most "Reviews each day" (default 40).
 - New cards: at most "New cards each day" (default 10), from sets in Review, in set file order.
 - Order "Sets are mixed" shuffles the queue with a seed from the date; "Set by set" keeps the sets apart.
+
+## 8. Match best time
+
+Match writes one line when a round is complete, with the set file name instead of a card:
+
+```
+{"at":"2026-12-05T09:14:03.120Z","set":"phrasal-verbs-work","type":"match","ms":24000}
+```
+
+"Your best time for this set" is the smallest `ms` for the set in the merged log. Renaming the set file loses
+its best time; nothing else depends on it. Built with the Match screen.

@@ -80,8 +80,14 @@ Event types defined so far:
 | `type` | Meaning |
 |---|---|
 | `aside` | the user set the card aside |
+| `review` | the user answered the card; `grade` is 1 Again, 2 Hard, 3 Good, 4 Easy |
 
-Review, Test and Sort events will be defined with the scheduler.
+```
+{"at":"2026-12-05T09:14:03.120Z","card":"k7Q2mX9aP4","type":"review","grade":3}
+```
+
+A `review` line without a `grade` from 1 to 4 is skipped. How reviews become a schedule is in
+`scheduler.md`. Sort and restore events will be added with their screens.
 
 ### Reading and merging
 
