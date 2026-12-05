@@ -1,0 +1,71 @@
+# Scheduler (proposal, waiting for the owner)
+
+The algorithm is FSRS-6 (decided 2026-12-05). This file proposes how it maps to Kept. Nothing here is built
+until the owner approves it.
+
+## 1. The log stores answers, not state
+
+A review event records what the user answered. Each device rebuilds every card's FSRS state by replaying the
+merged log (see `format.md`, "Reading and merging"). All devices get the same state from the same files, and
+nothing in the log goes stale when the memory target changes.
+
+```
+{"at":"2026-12-05T09:14:03.120Z","card":"k7Q2mX9aP4","type":"review","grade":3}
+```
+
+`grade` is 1 Again, 2 Hard, 3 Good, 4 Easy.
+
+FSRS adds random "fuzz" to intervals so cards learned together spread out. Replay must be deterministic, so
+the fuzz is seeded from the card id and the event's `at`.
+
+## 2. Parameters
+
+- FSRS-6 default weights. No per-user optimization for now.
+- Memory target from the settings (85, 90 or 95%, default 90) is FSRS desired retention.
+- Learning steps 1 min and 10 min. Relearning step 10 min. Fixed, not in settings: the design has no
+  setting for them.
+- A day starts at 04:00 local time, as in Anki, so a session after midnight still counts for the evening.
+
+## 3. Which answers are reviews
+
+| Mode | Review event |
+|---|---|
+| Flashcards | the grade the user taps |
+| Learn | the first answer to each card in a session: correct = Good, wrong = Again. Later rounds of the same card in that session move it through Choice and Typing only. |
+| Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. "I was right" turns Again into Good before it is written. |
+| Match, Test | none. A Test does not change the schedule (CLAUDE.md); Match has no per-card answer. |
+
+## 4. Levels
+
+| Level | Rule |
+|---|---|
+| New | no review event |
+| Learning | in learning or relearning steps |
+| Familiar | in review, stability under 21 days |
+| Mastered | in review, stability 21 days or more (Anki's "mature") |
+
+## 5. Sort
+
+| Answer | Event | Result |
+|---|---|---|
+| New to me | `{"type":"sort","result":"new"}` | stays New |
+| I know it a little | `{"type":"sort","result":"familiar"}` | starts in review with FSRS's first-Good stability (about 2.3 days), so it is Familiar |
+| I know it well | `aside` | set aside |
+
+Sort continues on any device: it resumes at the first card of the set with no `sort` or `aside` event.
+"Undo the last card" works because the app holds the last answer in memory and writes it only when the next
+card is answered or the user stops. The log stays append-only and needs no undo event. If the app quits
+during a sort, the one held answer is lost.
+
+## 6. Set-aside check and restore
+
+- The 6-month check shows the card once. Correct writes `aside`, which by the existing rule sets the card
+  aside for good. Wrong writes a review with grade 1, which puts the card in relearning (Learning).
+- The "Restore" button on the Set aside screen writes `{"type":"restore"}`. The card returns with the FSRS
+  state it had before it was set aside.
+
+## 7. Review queue
+
+- Due cards: in review or relearning, due before the next 04:00. At most "Reviews each day" (default 40).
+- New cards: at most "New cards each day" (default 10), from sets in Review, in set file order.
+- Order "Sets are mixed" shuffles the queue with a seed from the date; "Set by set" keeps the sets apart.
