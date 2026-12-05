@@ -1,0 +1,135 @@
+import Foundation
+import Testing
+@testable import KeptCore
+
+func date(_ iso: String) -> Date { Timestamp.parse(iso)! }
+func card(_ id: String) -> CardID { CardID(id)! }
+func device(_ id: String) -> DeviceID { DeviceID(id)! }
+
+@Suite struct ProgressLogTests {
+    @Test func lineRoundTrips() {
+        let event = ProgressEvent(at: date("2026-12-05T09:14:03.120Z"), card: card("k7Q2mX9aP4"), kind: .aside)
+        let line = ProgressLog.line(for: event)
+        #expect(String(decoding: line, as: UTF8.self) == #"{"at":"2026-12-05T09:14:03.120Z","card":"k7Q2mX9aP4","type":"aside"}"# + "\n")
+        #expect(ProgressLog.parse(line) == [event])
+    }
+
+    @Test func skipsBrokenAndUnknownLines() {
+        let text = """
+        {"at":"2026-12-05T09:00:00.000Z","card":"a","type":"aside"}
+        not json
+        {"at":"2026-12-05T09:01:00.000Z","card":"b","type":"teleport"}
+        {"at":"yesterday","card":"c","type":"aside"}
+        {"at":"2026-12-05T09:02:00.000Z","type":"aside"}
+
+        {"at":"2026-12-05T09:03:00.000Z","card":"d","type":"aside"}
+        {"at":"2026-12-05T09:04:00.000Z","card":"e","ty
+        """
+        let events = ProgressLog.parse(Data(text.utf8))
+        #expect(events.map(\.card) == [card("a"), card("d")])
+    }
+
+    @Test func mergeOrdersByTimeThenDeviceThenFilePosition() {
+        let t1 = date("2026-12-05T09:00:00.000Z")
+        let t2 = date("2026-12-05T10:00:00.000Z")
+        let merged = ProgressLog.merge([
+            device("phone"): [
+                ProgressEvent(at: t2, card: card("p1"), kind: .aside),
+                ProgressEvent(at: t1, card: card("p2"), kind: .aside), // clock went back
+                ProgressEvent(at: t2, card: card("p3"), kind: .aside),
+            ],
+            device("mac"): [
+                ProgressEvent(at: t2, card: card("m1"), kind: .aside),
+            ],
+        ])
+        #expect(merged.map(\.event.card) == ["p2", "m1", "p1", "p3"].map(card))
+        #expect(merged.map(\.device) == ["phone", "mac", "phone", "phone"].map(device))
+    }
+
+    @Test func mergeIsTheSameWhateverTheInputOrder() {
+        let logs: [DeviceID: [ProgressEvent]] = Dictionary(uniqueKeysWithValues: (0..<5).map { index in
+            (device("d\(index)"), (0..<20).map { step in
+                ProgressEvent(at: Date(timeIntervalSince1970: TimeInterval((step * 7 + index * 3) % 11)),
+                              card: card("c\(index)-\(step)"), kind: .aside)
+            })
+        })
+        let reference = ProgressLog.merge(logs)
+        for _ in 0..<10 {
+            let shuffled = Dictionary(uniqueKeysWithValues: logs.shuffled())
+            #expect(ProgressLog.merge(shuffled) == reference)
+        }
+    }
+}
+
+@Suite struct VaultTests {
+    private func makeVault(device id: String = "mac") throws -> Vault {
+        let root = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
+        return try Vault(creating: root, device: device(id))
+    }
+
+    @Test func createsLayoutAndReopens() throws {
+        let vault = try makeVault()
+        for folder in ["sets", "progress", "media", "backups"] {
+            var isDirectory: ObjCBool = false
+            #expect(FileManager.default.fileExists(atPath: vault.root.appending(path: folder).path(percentEncoded: false), isDirectory: &isDirectory))
+            #expect(isDirectory.boolValue)
+        }
+        _ = try Vault(opening: vault.root, device: device("phone"))
+    }
+
+    @Test func rejectsFolderWithoutVaultFile() {
+        let root = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
+        #expect(throws: Vault.OpenError.missingVaultFile) { try Vault(opening: root, device: device("mac")) }
+    }
+
+    @Test func rejectsUnknownVaultFormat() throws {
+        let vault = try makeVault()
+        try Data(#"{"format":"kept-vault/9"}"#.utf8).write(to: vault.vaultFile)
+        #expect(throws: Vault.OpenError.unknownFormat("kept-vault/9")) { try Vault(opening: vault.root, device: device("mac")) }
+    }
+
+    @Test func eachDeviceAppendsToItsOwnLogAndReadsAll() throws {
+        let mac = try makeVault(device: "mac")
+        let phone = try Vault(opening: mac.root, device: device("phone"))
+        try mac.append(ProgressEvent(at: date("2026-12-05T09:00:00.000Z"), card: card("a"), kind: .aside))
+        try phone.append(ProgressEvent(at: date("2026-12-05T08:00:00.000Z"), card: card("b"), kind: .aside))
+        try mac.append(ProgressEvent(at: date("2026-12-05T10:00:00.000Z"), card: card("c"), kind: .aside))
+
+        let macLog = try String(contentsOf: mac.ownLog, encoding: .utf8)
+        #expect(macLog.split(separator: "\n").count == 2)
+        #expect(!macLog.contains("\"b\""))
+
+        let merged = try phone.readProgress()
+        #expect(merged.map(\.event.card) == ["b", "a", "c"].map(card))
+    }
+
+    @Test func appendAfterTornLineStartsANewLine() throws {
+        let vault = try makeVault()
+        try vault.append(ProgressEvent(at: date("2026-12-05T09:00:00.000Z"), card: card("a"), kind: .aside))
+        let handle = try FileHandle(forWritingTo: vault.ownLog)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(#"{"at":"2026-12-05T09:30"#.utf8))
+        try handle.close()
+
+        try vault.append(ProgressEvent(at: date("2026-12-05T10:00:00.000Z"), card: card("b"), kind: .aside))
+        #expect(try vault.readProgress().map(\.event.card) == ["a", "b"].map(card))
+    }
+
+    @Test func readsVaultWithoutProgressFolder() throws {
+        let vault = try makeVault()
+        try FileManager.default.removeItem(at: vault.progressFolder)
+        #expect(try vault.readProgress().isEmpty)
+    }
+
+    @Test func readSetAssignsIDsOnceAndWritesThemBack() throws {
+        let vault = try makeVault()
+        try Data(#"{"format":"flashcards/1","title":"T","kind":"general","cards":[{"front":"f","back":"b"}]}"#.utf8)
+            .write(to: vault.setFile(named: "imported"))
+        #expect(try vault.setNames() == ["imported"])
+
+        let first = try vault.readSet(named: "imported")
+        let second = try vault.readSet(named: "imported")
+        #expect(first == second)
+        #expect(try !SetFile.decode(Data(contentsOf: vault.setFile(named: "imported"))).assignedIDs)
+    }
+}
