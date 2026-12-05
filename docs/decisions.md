@@ -14,6 +14,7 @@
 
 - The scheduling algorithm. Defines the Review, Test and Sort log events.
 - How Anki note types, cloze cards, images and audio map to Kept cards.
-- Error and empty states.
+- Error and empty states. Includes two cards in different set files with the same id (a set file
+  copied in Finder): KeptCore does not detect it yet.
 - Where settings live (`vault.json` or the log): "Include in Review", daily limits, memory target,
   set-aside return.
