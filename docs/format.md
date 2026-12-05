@@ -1,0 +1,108 @@
+# Kept file format
+
+Everything Kept knows lives in one folder, the vault. All files are UTF-8 text. A device may keep a local
+cache, but only one it can rebuild from the vault.
+
+```
+<vault>/
+  vault.json
+  sets/<name>.json        one file per set, format "flashcards/1"
+  progress/<device>.log   one append-only log per device
+  media/
+  backups/
+```
+
+## vault.json
+
+```json
+{ "format": "kept-vault/1" }
+```
+
+`format` is required. A reader rejects a vault whose `format` it does not know. Settings will be added here
+when the settings screens are built.
+
+## Set file: `flashcards/1`
+
+The import format and the storage format are the same. A file written by an AI or by hand is a valid set file.
+
+```json
+{
+  "format": "flashcards/1",
+  "title": "Spanish verbs",
+  "kind": "vocabulary",
+  "cards": [
+    { "id": "k7Q2mX9aP4", "front": "hablar", "back": "to speak", "example": "Hablo español." },
+    { "front": "comer", "back": "to eat" }
+  ]
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `format` | yes | exactly `"flashcards/1"` |
+| `title` | yes | non-empty after trimming whitespace |
+| `kind` | yes | `"vocabulary"` or `"general"` |
+| `cards` | yes | array, may be empty |
+| `cards[].front` | yes | non-empty after trimming whitespace |
+| `cards[].back` | yes | non-empty after trimming whitespace |
+| `cards[].example` | no | string; an empty string is the same as absent |
+| `cards[].id` | no | card id, see below |
+
+Readers ignore fields they do not know. Writers keep the key order above.
+
+### Card ids
+
+Progress refers to cards by id, so a card keeps its progress when its text is edited or it moves to another
+set. An id is 1 to 64 characters from `A-Z a-z 0-9 - _` and is unique in the whole vault.
+
+Imported files usually have no ids. When Kept opens a set with cards that have no id, it gives each one a
+new random id and writes the file back. A file with two cards that share an id is rejected.
+
+## Progress log: `progress/<device>.log`
+
+`<device>` is the device id: 1 to 64 characters from `a-z 0-9 -`. A device creates its id once and
+keeps it. It appends only to its own log and never writes the log of another device.
+
+The log is JSON Lines: one event per line, each line ends with `\n`.
+
+```
+{"at":"2026-12-05T09:14:03.120Z","card":"k7Q2mX9aP4","type":"aside"}
+```
+
+| Field | Rule |
+|---|---|
+| `at` | time of the event, ISO 8601, UTC, milliseconds |
+| `card` | card id |
+| `type` | event type, see below |
+
+Event types defined so far:
+
+| `type` | Meaning |
+|---|---|
+| `aside` | the user set the card aside |
+
+Review, Test and Sort events will be defined with the scheduler.
+
+### Reading and merging
+
+1. Read every `progress/*.log` file. The device id is the file name without `.log`.
+2. Skip a line that is not valid JSON, misses a field, or has a `type` the reader does not know. A sync
+   tool can leave a half-written last line; skipping it loses nothing that was complete.
+3. Order all events by `at`, then by device id, then by line number in the file. The result is the same on
+   every device for the same set of files. Device clocks are not trusted to be monotonic, so a reader does
+   not assume one file is already sorted.
+
+### Appending
+
+Open the device's own log for append and write one complete line. If the file does not end with `\n`
+(an earlier write was cut off), write `\n` first, so the new event does not join the broken line.
+
+## Set aside
+
+A card is set aside when the merged log has an `aside` event for it. A set-aside card is not in sessions,
+not in Review and not counted.
+
+It comes back one time, 6 calendar months after its first `aside` event, when the setting
+"bring back set-aside cards after 6 months" is on (default on). An `aside` event at or after that return
+time sets the card aside again, and that time it does not come back. `aside` events between the first one
+and its return time change nothing.
