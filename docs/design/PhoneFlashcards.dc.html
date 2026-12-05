@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone Flashcards session</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D4FD6}a:hover{color:#2F3EB8}
+</style>
+</helmet>
+<div style="width: 440px; height: 956px; box-sizing: border-box; overflow: hidden; padding: 62px 20px 34px; display: flex; flex-direction: column; gap: 20px; background: #F4F5F8; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.3; color: #16181D">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="PhoneSet.dc.html" aria-label="End session" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #16181D; text-decoration: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+<div aria-hidden="true" style="flex: 1; height: 6px; border-radius: 3px; background: #E3E5EA"><div style="height: 6px; border-radius: 3px; background: #3D4FD6; width: {{progressWidth}}"></div></div>
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{position}} <span style="font-weight: 400; color: #5B6170">of 12</span></span>
+<button type="button" onClick="{{ grade }}" aria-label="Set aside this card" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 1px solid #E3E5EA; border-radius: 22px; background: #FFFFFF; color: #16181D; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"></rect><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"></path><path d="M10 13h4"></path></svg>
+</button>
+</div>
+
+<button type="button" onClick="{{ flip }}" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; border: 1px solid #E3E5EA; border-radius: 28px; background: #FFFFFF; box-shadow: 0 8px 24px rgba(22,24,29,0.05); color: #16181D; font: inherit; text-align: center; cursor: pointer">
+<sc-if value="{{ isFront }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 13px; font-weight: 600; color: #5B6170">Term</span>
+<span style="font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15">{{card.term}}</span>
+<span style="font-size: 15px; color: #5B6170">Tap the card to see the answer</span>
+</sc-if>
+<sc-if value="{{ isBack }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 15px; font-weight: 600; color: #2F3EB8">{{card.term}}</span>
+<span style="font-size: 26px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; text-wrap: balance">{{card.def}}</span>
+<span style="font-size: 16px; color: #5B6170; font-style: italic">{{card.ex}}</span>
+</sc-if>
+</button>
+
+<div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 104px">
+<sc-if value="{{ isFront }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ flip }}" style="height: 54px; border: 0; border-radius: 16px; background: #3D4FD6; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Show answer</button>
+</sc-if>
+<sc-if value="{{ isBack }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; text-align: center; font-size: 14px; color: #5B6170">How well did you remember it?</p>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<button type="button" onClick="{{ grade }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 64px; padding: 0; border: 1px solid #E3E5EA; border-radius: 16px; background: #FFFFFF; font: inherit; cursor: pointer"><span style="font-size: 16px; font-weight: 600; color: #9A4A0A">Again</span><span style="font-size: 13px; color: #5B6170">1 min</span></button>
+<button type="button" onClick="{{ grade }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 64px; padding: 0; border: 1px solid #E3E5EA; border-radius: 16px; background: #FFFFFF; font: inherit; cursor: pointer"><span style="font-size: 16px; font-weight: 600; color: #16181D">Hard</span><span style="font-size: 13px; color: #5B6170">8 min</span></button>
+<button type="button" onClick="{{ grade }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 64px; padding: 0; border: 1px solid #E3E5EA; border-radius: 16px; background: #FFFFFF; font: inherit; cursor: pointer"><span style="font-size: 16px; font-weight: 600; color: #16181D">Good</span><span style="font-size: 13px; color: #5B6170">1 day</span></button>
+<button type="button" onClick="{{ grade }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 64px; padding: 0; border: 1px solid #E3E5EA; border-radius: 16px; background: #FFFFFF; font: inherit; cursor: pointer"><span style="font-size: 16px; font-weight: 600; color: #2F3EB8">Easy</span><span style="font-size: 13px; color: #5B6170">4 days</span></button>
+</div>
+</sc-if>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":956}}'>
+class Component extends DCLogic {
+renderVals() {
+const cards = [
+{ term: 'ramp up', def: 'to increase the level or speed of an activity', ex: 'We will ramp up testing before the release.' },
+{ term: 'push back (on)', def: 'to disagree with a plan or a request', ex: 'The team pushed back on the new deadline.' },
+{ term: 'sign off (on)', def: 'to give formal approval', ex: 'The lead must sign off on the design.' },
+{ term: 'phase out', def: 'to stop the use of something in steps', ex: 'They will phase out the old API next year.' }
+];
+const st = this.state || { i: 0, flipped: false };
+const i = (st.i || 0) % cards.length;
+const position = 5 + i;
+return {
+card: cards[i],
+isFront: !st.flipped,
+isBack: !!st.flipped,
+position: position,
+progressWidth: Math.round((position / 12) * 100) + '%',
+flip: () => this.setState({ flipped: !(this.state && this.state.flipped) }),
+grade: () => this.setState({ i: (((this.state && this.state.i) || 0) + 1) % cards.length, flipped: false })
+};
+}
+}
+</script>
+</body>
+</html>

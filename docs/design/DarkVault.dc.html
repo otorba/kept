@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vault - dark</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#AAB4FF}a:hover{color:#AAB4FF}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #17181C; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4; color: #F2F3F5">
+
+<div style="flex: 1 1 232px; background: #272A31; border-right: 1px solid #32353D">
+<dc-import name="SidebarDark" active="vault" hint-size="100%,600px"></dc-import>
+</div>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 52px; box-sizing: border-box; padding: 8px 32px; border-bottom: 1px solid #32353D">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600; flex: 1 1 auto">Vault</h1>
+</header>
+
+<div style="box-sizing: border-box; width: 100%; max-width: 1080px; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 20px">
+
+<section style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; padding: 24px; border: 1px solid #32353D; border-radius: 16px; background: #1E2025">
+<span style="display: flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; border-radius: 14px; background: #252A4D; color: #AAB4FF">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+</span>
+<div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em">Study Vault</h2>
+<span style="font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: #C2C6D2; overflow-wrap: anywhere">~/Google Drive/My Drive/Flashcards</span>
+<span style="color: #A3A8B5">All sets and all progress are files in this folder. The app keeps no other copy.</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #32353D; border-radius: 8px; background: #1E2025; color: #F2F3F5; font: inherit; font-weight: 500; cursor: pointer">Show in Finder</button>
+<button type="button" style="height: 32px; padding: 0 12px; border: 1px solid #32353D; border-radius: 8px; background: #1E2025; color: #F2F3F5; font: inherit; font-weight: 500; cursor: pointer">Move vault</button>
+<button type="button" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: #5566E8; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Open another vault</button>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 20px; align-items: start">
+
+<section style="display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid #32353D; border-radius: 16px; background: #1E2025">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">What is in the folder</h2>
+<div style="display: flex; flex-direction: column">
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid #2A2C33">
+<span style="flex: 0 0 200px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600">vault.json</span>
+<span style="flex: 1 1 180px; color: #A3A8B5">Vault name and settings</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 9px 0">
+<span style="flex: 0 0 200px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600">sets/</span>
+<span style="flex: 1 1 180px; color: #A3A8B5">One file for each set. The format is the same as an import file.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 0 0 10px 16px; border-bottom: 1px solid #2A2C33; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: #C2C6D2">
+<span>phrasal-verbs-work.json</span>
+<span>business-idioms.json</span>
+<span>http-status-codes.json</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 9px 0">
+<span style="flex: 0 0 200px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600">progress/</span>
+<span style="flex: 1 1 180px; color: #A3A8B5">One review log for each device. A device writes only to its own log, so cloud sync does not make conflicts.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 0 0 10px 16px; border-bottom: 1px solid #2A2C33; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; color: #C2C6D2">
+<span>macbook-pro.log</span>
+<span>iphone.log</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid #2A2C33">
+<span style="flex: 0 0 200px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600">media/</span>
+<span style="flex: 1 1 180px; color: #A3A8B5">Images and audio from your cards</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; padding: 9px 0 0">
+<span style="flex: 0 0 200px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12px; font-weight: 600">backups/</span>
+<span style="flex: 1 1 180px; color: #A3A8B5">Daily copies of the sets and logs</span>
+</div>
+
+</div>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 20px">
+
+<section style="display: flex; flex-direction: column; gap: 14px; padding: 20px; border: 1px solid #32353D; border-radius: 16px; background: #1E2025">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Devices that use this vault</h2>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #2A2C33">
+<span style="display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: #272A31; color: #AAB4FF">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"></rect><path d="M2 19h20"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600">MacBook Pro</span><span style="font-size: 12px; color: #A3A8B5">This device. Last write 2 minutes ago.</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px 0 0">
+<span style="display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: #272A31; color: #AAB4FF">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"></rect><path d="M11 18h2"></path></svg>
+</span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600">iPhone 18 Pro Max</span><span style="font-size: 12px; color: #A3A8B5">Last write today at 08:14.</span></span>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1px solid #32353D; border-radius: 16px; background: #1E2025">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Safety</h2>
+<label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer">
+<input type="checkbox" checked="checked" style="width: 16px; height: 16px; margin: 1px 0 0; accent-color: #AAB4FF">
+<span style="display: flex; flex-direction: column"><span style="font-weight: 600">Daily backup</span><span style="font-size: 12px; color: #A3A8B5">The last 14 copies stay in the backups folder.</span></span>
+</label>
+<label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer">
+<input type="checkbox" checked="checked" style="width: 16px; height: 16px; margin: 1px 0 0; accent-color: #AAB4FF">
+<span style="display: flex; flex-direction: column"><span style="font-weight: 600">Warn when the folder is not available</span><span style="font-size: 12px; color: #A3A8B5">Study stops until the folder is back, so no progress is lost.</span></span>
+</label>
+</section>
+
+</div>
+</div>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

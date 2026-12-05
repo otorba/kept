@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Learn session</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D4FD6}a:hover{color:#2F3EB8}
+</style>
+</helmet>
+<div style="display: flex; flex-direction: column; min-height: 100vh; background: #F4F5F8; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4; color: #16181D">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; min-height: 52px; box-sizing: border-box; padding: 8px 20px">
+<div aria-hidden="true" style="display: flex; align-items: center; gap: 8px">
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #CDD0D8"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #CDD0D8"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #CDD0D8"></span>
+</div>
+<a href="Set.dc.html" style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #16181D; font-weight: 500; text-decoration: none">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+End session
+</a>
+<h1 style="margin: 0; flex: 1 1 auto; text-align: center; font-size: 13px; font-weight: 600">Phrasal verbs - work <span style="font-weight: 400; color: #5B6170">Learn</span></h1>
+<button type="button" onClick="{{ next }}" style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #16181D; font: inherit; font-weight: 500; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"></rect><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"></path><path d="M10 13h4"></path></svg>
+Set aside
+</button>
+<span style="font-weight: 600">Round 2 <span style="font-weight: 400; color: #5B6170">of 4</span></span>
+</header>
+
+<main style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 24px; box-sizing: border-box; padding: 20px 24px 40px">
+
+<div aria-label="Card stages in this set" style="display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; color: #5B6170">
+<span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E5EA">Not seen <strong style="color: #16181D">6</strong></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+<span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: #ECEEFC; border: 1px solid #3D4FD6; color: #2F3EB8; font-weight: 600">Choice <strong>14</strong></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+<span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E5EA">Typing <strong style="color: #16181D">16</strong></span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+<span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E5EA">Known <strong style="color: #16181D">12</strong></span>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; width: 100%; max-width: 760px; padding: 32px 36px; border: 1px solid #E3E5EA; border-radius: 24px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(22,24,29,0.04), 0 12px 32px rgba(22,24,29,0.06)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<span style="font-size: 12px; font-weight: 600; color: #5B6170">Definition</span>
+<span role="img" aria-label="This round: 3 correct, 1 to repeat, 1 in progress, 2 left" style="display: flex; align-items: center; gap: 6px">
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #3D4FD6"></span>
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #3D4FD6"></span>
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #E8892B"></span>
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #3D4FD6"></span>
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #8D99EE"></span>
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #DADDE4"></span>
+<span style="width: 22px; height: 6px; border-radius: 3px; background: #DADDE4"></span>
+</span>
+</div>
+<h2 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; text-wrap: balance">to disagree with a plan or a request</h2>
+<span style="font-size: 14px; color: #5B6170">Which term has this meaning?</span>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; width: 100%; max-width: 760px">
+<sc-for list="{{ options }}" as="opt" hint-placeholder-count="4">
+<button type="button" onClick="{{ opt.pick }}" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 18px; border-radius: 14px; border: 2px solid {{opt.border}}; background: {{opt.bg}}; color: {{opt.fg}}; font: inherit; font-size: 17px; font-weight: 600; text-align: left; cursor: pointer">
+<span style="display: flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; border-radius: 6px; border: 1px solid {{opt.border}}; font-size: 12px; font-weight: 600">{{opt.key}}</span>
+<span style="flex: 1">{{opt.label}}</span>
+<sc-if value="{{ opt.showCheck }}" hint-placeholder-val="{{ false }}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Correct answer"><path d="M5 12l5 5 9-10"></path></svg>
+</sc-if>
+<sc-if value="{{ opt.showCross }}" hint-placeholder-val="{{ false }}">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" role="img" aria-label="Your answer, not correct"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</sc-if>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; width: 100%; max-width: 760px; min-height: 48px">
+<sc-if value="{{ notAnswered }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; color: #5B6170">Click an answer or press 1 to 4. A correct answer moves the card to Typing.</p>
+</sc-if>
+<sc-if value="{{ isCorrect }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 14px"><strong style="color: #2F3EB8">Correct.</strong> The card moves to Typing.</p>
+</sc-if>
+<sc-if value="{{ isWrong }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 14px"><strong style="color: #9A4A0A">Not yet.</strong> The answer is push back (on). The card stays in Choice.</p>
+</sc-if>
+<sc-if value="{{ answered }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ next }}" style="height: 44px; padding: 0 28px; border: 0; border-radius: 12px; background: #3D4FD6; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Continue</button>
+</sc-if>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const picked = typeof st.picked === 'number' ? st.picked : -1;
+const answered = picked >= 0;
+const correct = 1;
+const labels = ['phase out', 'push back (on)', 'sign off (on)', 'roll out'];
+const options = labels.map((label, idx) => {
+let border = '#E3E5EA';
+let bg = '#FFFFFF';
+let fg = '#16181D';
+let showCheck = false;
+let showCross = false;
+if (answered) {
+if (idx === correct) { border = '#3D4FD6'; bg = '#ECEEFC'; fg = '#2F3EB8'; showCheck = true; }
+else if (idx === picked) { border = '#B45309'; bg = '#FDF1E3'; fg = '#9A4A0A'; showCross = true; }
+else { fg = '#5B6170'; }
+}
+return {
+label: label, key: String(idx + 1), border: border, bg: bg, fg: fg, showCheck: showCheck, showCross: showCross,
+pick: () => { if (!answered) { this.setState({ picked: idx }); } }
+};
+});
+return {
+options: options,
+answered: answered,
+notAnswered: !answered,
+isCorrect: answered && picked === correct,
+isWrong: answered && picked !== correct,
+next: () => this.setState({ picked: -1 })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@ Packages/KeptCore  - models, vault files, scheduler, import. No UI.
 Packages/KeptUI    - color tokens, type, shared components.
 Apps/KeptMac, Apps/KeptiOS
 docs/              - format specification, AI prompt, decisions.
+docs/design/       - the design export: one .dc.html per screen, light and dark, Mac and iPhone.
 ```
 
 The file format is specified in `docs/format.md`. Decisions and open questions are in `docs/decisions.md`.
@@ -41,3 +42,5 @@ SwiftPM does not find the Swift Testing macros; add
 - Error and empty states.
 
 Do not invent screens or features that are not in the design. Ask.
+The design is in `docs/design/`; `README.md` there lists each screen. To view it, serve the folder
+(`python3 -I -m http.server`) and open a `.dc.html` file.

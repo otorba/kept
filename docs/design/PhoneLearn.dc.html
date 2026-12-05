@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone Learn session</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3D4FD6}a:hover{color:#2F3EB8}
+</style>
+</helmet>
+<div style="width: 440px; height: 956px; box-sizing: border-box; overflow: hidden; padding: 62px 20px 34px; display: flex; flex-direction: column; gap: 20px; background: #F4F5F8; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.3; color: #16181D">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="PhoneReview.dc.html" aria-label="End session" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 22px; background: #FFFFFF; border: 1px solid #E3E5EA; color: #16181D; text-decoration: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+<div aria-hidden="true" style="flex: 1; height: 6px; border-radius: 3px; background: #E3E5EA"><div style="width: 37%; height: 6px; border-radius: 3px; background: #3D4FD6"></div></div>
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">14 <span style="font-weight: 400; color: #5B6170">of 38</span></span>
+<button type="button" onClick="{{ next }}" aria-label="Set aside this card" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 1px solid #E3E5EA; border-radius: 22px; background: #FFFFFF; color: #16181D; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"></rect><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"></path><path d="M10 13h4"></path></svg>
+</button>
+</div>
+
+<section style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px; border-radius: 26px; background: #FFFFFF; border: 1px solid #E3E5EA; box-shadow: 0 8px 24px rgba(22,24,29,0.05)">
+<span style="align-self: flex-start; font-size: 13px; font-weight: 600; color: #2F3EB8; background: #ECEEFC; padding: 4px 10px; border-radius: 999px">Phrasal verbs - work</span>
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; text-wrap: balance">to disagree with a plan or a request</h1>
+<span style="font-size: 15px; color: #5B6170">Which term has this meaning?</span>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ options }}" as="opt" hint-placeholder-count="4">
+<button type="button" onClick="{{ opt.pick }}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 0 18px; border-radius: 18px; border: 2px solid {{opt.border}}; background: {{opt.bg}}; color: {{opt.fg}}; font: inherit; font-size: 18px; font-weight: 600; text-align: left; cursor: pointer">
+<span>{{opt.label}}</span>
+<sc-if value="{{ opt.showCheck }}" hint-placeholder-val="{{ false }}">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Correct answer"><path d="M5 12l5 5 9-10"></path></svg>
+</sc-if>
+<sc-if value="{{ opt.showCross }}" hint-placeholder-val="{{ false }}">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" role="img" aria-label="Your answer, not correct"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</sc-if>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-height: 118px">
+<sc-if value="{{ notAnswered }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; text-align: center; font-size: 15px; color: #5B6170">Tap an answer. Strong cards ask you to type the term.</p>
+</sc-if>
+<sc-if value="{{ isCorrect }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 15px"><strong style="color: #2F3EB8">Correct.</strong> You see this card again in 3 days.</p>
+</sc-if>
+<sc-if value="{{ isWrong }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 15px"><strong style="color: #9A4A0A">Not yet.</strong> The answer is push back (on). This card comes back later in this session.</p>
+</sc-if>
+<sc-if value="{{ answered }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ next }}" style="height: 54px; border: 0; border-radius: 16px; background: #3D4FD6; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Continue</button>
+</sc-if>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":956}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const picked = typeof st.picked === 'number' ? st.picked : -1;
+const answered = picked >= 0;
+const correct = 1;
+const labels = ['phase out', 'push back (on)', 'sign off (on)', 'roll out'];
+const options = labels.map((label, idx) => {
+let border = '#E3E5EA';
+let bg = '#FFFFFF';
+let fg = '#16181D';
+let showCheck = false;
+let showCross = false;
+if (answered) {
+if (idx === correct) { border = '#3D4FD6'; bg = '#ECEEFC'; fg = '#2F3EB8'; showCheck = true; }
+else if (idx === picked) { border = '#B45309'; bg = '#FDF1E3'; fg = '#9A4A0A'; showCross = true; }
+else { fg = '#5B6170'; }
+}
+return {
+label: label, border: border, bg: bg, fg: fg, showCheck: showCheck, showCross: showCross,
+pick: () => { if (!answered) { this.setState({ picked: idx }); } }
+};
+});
+return {
+options: options,
+answered: answered,
+notAnswered: !answered,
+isCorrect: answered && picked === correct,
+isWrong: answered && picked !== correct,
+next: () => this.setState({ picked: -1 })
+};
+}
+}
+</script>
+</body>
+</html>

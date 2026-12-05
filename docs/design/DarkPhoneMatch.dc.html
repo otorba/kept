@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone Match session - dark</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#AAB4FF}a:hover{color:#AAB4FF}
+</style>
+</helmet>
+<div style="width: 440px; height: 956px; box-sizing: border-box; overflow: hidden; padding: 62px 20px 34px; display: flex; flex-direction: column; gap: 16px; background: #111215; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.3; color: #F2F3F5">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="DarkPhoneSet.dc.html" aria-label="End session" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 22px; background: #1E2025; border: 1px solid #32353D; color: #F2F3F5; text-decoration: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+<h1 style="margin: 0; flex: 1; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">0:24</h1>
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{pairsDone}} <span style="font-weight: 400; color: #A3A8B5">of 6 pairs</span></span>
+</div>
+
+<div style="flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 10px">
+<sc-for list="{{ items }}" as="item" hint-placeholder-count="12">
+<button type="button" onClick="{{ item.pick }}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 18px; border: 2px {{item.line}} {{item.border}}; background: {{item.bg}}; color: {{item.fg}}; font: inherit; font-size: {{item.size}}; font-weight: {{item.weight}}; line-height: 1.25; text-align: center; text-wrap: balance; cursor: pointer">
+<span>{{item.text}}</span>
+<sc-if value="{{ item.isDone }}" hint-placeholder-val="{{ false }}">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Matched"><path d="M5 12l5 5 9-10"></path></svg>
+</sc-if>
+</button>
+</sc-for>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":956}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const matched = st.matched || { p1: true, p2: true };
+const sel = st.sel === undefined ? 't8' : st.sel;
+const tiles = [
+{ id: 't1', pair: 'p4', kind: 'def', text: 'to disagree with a plan or a request' },
+{ id: 't2', pair: 'p1', kind: 'term', text: 'follow up (on)' },
+{ id: 't3', pair: 'p6', kind: 'term', text: 'phase out' },
+{ id: 't4', pair: 'p2', kind: 'def', text: 'to release a product or feature in steps' },
+{ id: 't5', pair: 'p3', kind: 'term', text: 'sign off (on)' },
+{ id: 't6', pair: 'p5', kind: 'def', text: 'to increase the level or speed of an activity' },
+{ id: 't7', pair: 'p1', kind: 'def', text: 'to take more action after an earlier contact' },
+{ id: 't8', pair: 'p4', kind: 'term', text: 'push back (on)' },
+{ id: 't9', pair: 'p2', kind: 'term', text: 'roll out' },
+{ id: 't10', pair: 'p6', kind: 'def', text: 'to stop the use of something in steps' },
+{ id: 't11', pair: 'p5', kind: 'term', text: 'ramp up' },
+{ id: 't12', pair: 'p3', kind: 'def', text: 'to give formal approval' }
+];
+const byId = {};
+tiles.forEach((t) => { byId[t.id] = t; });
+const done = Object.keys(matched).filter((k) => matched[k]).length;
+const items = tiles.map((t) => {
+const isDone = !!matched[t.pair];
+const isSel = !isDone && sel === t.id;
+return {
+text: t.text,
+size: t.kind === 'term' ? '19px' : '15px',
+weight: t.kind === 'term' ? '700' : '500',
+line: isDone ? 'dashed' : 'solid',
+border: isSel ? '#AAB4FF' : (isDone ? '#4A4E59' : '#32353D'),
+bg: isSel ? '#252A4D' : (isDone ? 'transparent' : '#1E2025'),
+fg: isDone ? '#A3A8B5' : '#F2F3F5',
+isDone: isDone,
+pick: () => {
+if (isDone) { return; }
+const cur = sel ? byId[sel] : null;
+if (!cur || matched[cur.pair]) { this.setState({ sel: t.id, matched: matched }); return; }
+if (cur.id === t.id) { this.setState({ sel: null, matched: matched }); return; }
+if (cur.pair === t.pair) {
+const m = Object.assign({}, matched);
+m[t.pair] = true;
+this.setState({ sel: null, matched: m });
+return;
+}
+this.setState({ sel: t.id, matched: matched });
+}
+};
+});
+return { items: items, pairsDone: String(done) };
+}
+}
+</script>
+</body>
+</html>

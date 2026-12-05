@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone Write session - dark</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#AAB4FF}a:hover{color:#AAB4FF}
+</style>
+</helmet>
+<div style="width: 440px; height: 956px; box-sizing: border-box; overflow: hidden; padding: 62px 20px 34px; display: flex; flex-direction: column; gap: 16px; background: #111215; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.3; color: #F2F3F5">
+
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="DarkPhoneSet.dc.html" aria-label="End session" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 22px; background: #1E2025; border: 1px solid #32353D; color: #F2F3F5; text-decoration: none">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+</a>
+<div aria-hidden="true" style="flex: 1; height: 6px; border-radius: 3px; background: #32353D"><div style="width: 45%; height: 6px; border-radius: 3px; background: #AAB4FF"></div></div>
+<span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">9 <span style="font-weight: 400; color: #A3A8B5">of 20</span></span>
+<button type="button" onClick="{{ again }}" aria-label="Set aside this card" style="display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border: 1px solid #32353D; border-radius: 22px; background: #1E2025; color: #F2F3F5; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"></rect><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"></path><path d="M10 13h4"></path></svg>
+</button>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 26px; background: #1E2025; border: 1px solid #32353D; box-shadow: 0 8px 24px rgba(22,24,29,0.05)">
+<span style="font-size: 13px; font-weight: 600; color: #A3A8B5">Definition</span>
+<h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; text-wrap: balance">to disagree with a plan or a request</h1>
+<span style="font-size: 15px; color: #A3A8B5">Type the term.</span>
+</section>
+
+<sc-if value="{{ isInput }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<input type="text" aria-label="Your answer" placeholder="Type the term" onChange="{{ onType }}" style="height: 60px; box-sizing: border-box; padding: 0 18px; border: 2px solid #AAB4FF; border-radius: 18px; background: #1E2025; color: #F2F3F5; font: inherit; font-size: 20px; font-weight: 600; outline: 0">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button type="button" onClick="{{ check }}" style="height: 54px; border: 1px solid #32353D; border-radius: 16px; background: #1E2025; color: #F2F3F5; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer">I do not know</button>
+<button type="button" onClick="{{ check }}" style="height: 54px; border: 0; border-radius: 16px; background: #5566E8; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Check</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isWrong }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 18px; border: 2px solid #E8892B; border-radius: 18px; background: #3A2A16">
+<span style="font-size: 13px; font-weight: 600; color: #F2A65A">You wrote</span>
+<span style="font-size: 20px; font-weight: 600; color: #F2F3F5">{{typedShown}}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 18px; border: 2px solid #AAB4FF; border-radius: 18px; background: #252A4D">
+<span style="font-size: 13px; font-weight: 600; color: #AAB4FF">Answer</span>
+<span style="font-size: 20px; font-weight: 600; color: #F2F3F5">push back (on)</span>
+</div>
+<p style="margin: 0; font-size: 15px; color: #A3A8B5">The card comes back later in this session.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button type="button" onClick="{{ again }}" style="height: 54px; border: 1px solid #32353D; border-radius: 16px; background: #1E2025; color: #F2F3F5; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer">I was right</button>
+<button type="button" onClick="{{ again }}" style="height: 54px; border: 0; border-radius: 16px; background: #5566E8; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Continue</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRight }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 18px; border: 2px solid #AAB4FF; border-radius: 18px; background: #252A4D">
+<span style="font-size: 13px; font-weight: 600; color: #AAB4FF">Correct</span>
+<span style="font-size: 20px; font-weight: 600; color: #F2F3F5">push back (on)</span>
+</div>
+<p style="margin: 0; font-size: 15px; color: #A3A8B5">You see this card again in 3 days.</p>
+<button type="button" onClick="{{ again }}" style="height: 54px; border: 0; border-radius: 16px; background: #5566E8; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer">Continue</button>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":440,"height":956}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const phase = st.phase || 'sample';
+const typed = phase === 'sample' ? 'push back at' : (st.typed || '');
+const norm = (s) => String(s).toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
+const ok = ['push back', 'push back on'].indexOf(norm(typed)) >= 0;
+const checked = phase !== 'input';
+return {
+isInput: !checked,
+isRight: checked && ok,
+isWrong: checked && !ok,
+typedShown: typed === '' ? 'No answer' : typed,
+onType: (e) => this.setState({ typed: e && e.target ? e.target.value : '' }),
+check: () => this.setState({ phase: 'checked' }),
+again: () => this.setState({ phase: 'input', typed: '' })
+};
+}
+}
+</script>
+</body>
+</html>
