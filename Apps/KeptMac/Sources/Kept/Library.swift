@@ -73,11 +73,7 @@ final class Library {
 
     func record(_ event: ProgressEvent) async throws {
         let vault = vault
-        try await Task.detached {
-            // A disconnected drive must not become a new, partial vault.
-            let open = try Vault(opening: vault.root, device: vault.device)
-            try open.append(event)
-        }.value
+        try await Task.detached { try vault.append(event) }.value
         if case .review(let grade) = event.kind {
             schedules[event.card] = scheduler.schedule(for: event.card, from: schedules[event.card],
                                                         grade: grade, at: event.at)

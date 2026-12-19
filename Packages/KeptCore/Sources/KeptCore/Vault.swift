@@ -14,15 +14,26 @@ public struct Vault: Sendable {
     public var backupsFolder: URL { root.appending(path: "backups", directoryHint: .isDirectory) }
     public var ownLog: URL { progressFolder.appending(path: "\(device.rawValue).log") }
 
-    public enum OpenError: Error, Equatable, Sendable {
+    public enum OpenError: LocalizedError, Equatable, Sendable {
         case missingVaultFile
         case unknownFormat(String?)
+
+        public var errorDescription: String? {
+            switch self {
+            case .missingVaultFile: "Cannot read vault.json. Check that the selected vault folder is available."
+            case .unknownFormat: "Kept cannot open this version of vault.json."
+            }
+        }
     }
 
     /// Opens an existing vault.
     public init(opening root: URL, device: DeviceID) throws {
         self.root = root
         self.device = device
+        try validateHeader()
+    }
+
+    private func validateHeader() throws {
         let data: Data
         do {
             data = try Data(contentsOf: vaultFile)
@@ -126,13 +137,16 @@ public struct Vault: Sendable {
 
     /// Recheck the disk copy before saving. A cloud sync may have replaced it during editing.
     public func save(_ set: CardSet, replacing original: Entry?) throws -> Entry {
+        try validateHeader()
         let name = original?.id ?? UUID().uuidString.lowercased()
         let data = SetFile.encode(set)
         let validated = try SetFile.decode(data).set
         var owners: [CardID: String] = [:]
         for card in validated.cards { owners[card.id] = name }
         try scanSets(owners: &owners, excluding: original) { _, _ in }
-        try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: setsFolder.path(percentEncoded: false)) {
+            try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: false)
+        }
         try data.write(to: setFile(named: name), options: original == nil ? .withoutOverwriting : .atomic)
         return Entry(id: name, set: validated)
     }
@@ -156,10 +170,13 @@ public struct Vault: Sendable {
 
     /// Appends one event to this device's log. Never touches another device's log.
     public func append(_ event: ProgressEvent) throws {
+        try validateHeader()
         let fileManager = FileManager.default
         let path = ownLog.path(percentEncoded: false)
         if !fileManager.fileExists(atPath: path) {
-            try fileManager.createDirectory(at: progressFolder, withIntermediateDirectories: true)
+            if !fileManager.fileExists(atPath: progressFolder.path(percentEncoded: false)) {
+                try fileManager.createDirectory(at: progressFolder, withIntermediateDirectories: false)
+            }
             fileManager.createFile(atPath: path, contents: nil)
         }
         let handle = try FileHandle(forUpdating: ownLog)

@@ -82,4 +82,14 @@ import Testing
         #expect(session.current == nil)
         #expect(try library.vault.readProgress().count == 1)
     }
+
+    @Test func newSetCannotRecreateADisconnectedVault() async throws {
+        let library = try await makeLibrary()
+        let root = library.vault.root
+        try FileManager.default.moveItem(at: root, to: root.appendingPathExtension("offline"))
+        let set = CardSet(title: "Quiz", kind: .general, cards: [])
+        await #expect(throws: Vault.OpenError.missingVaultFile) { try await library.save(set, replacing: nil) }
+        #expect(!FileManager.default.fileExists(atPath: root.path(percentEncoded: false)))
+        #expect(library.entries.isEmpty)
+    }
 }

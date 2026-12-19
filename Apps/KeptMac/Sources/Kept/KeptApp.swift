@@ -49,10 +49,6 @@ private struct RootView: View {
             defer { loading = false }
             do {
                 library = try await Library.load(url, creating: creating, device: .local())
-            } catch Vault.OpenError.missingVaultFile {
-                error = "Cannot read vault.json. Choose the folder that contains your vault."
-            } catch Vault.OpenError.unknownFormat {
-                error = "Kept cannot open this version of vault.json."
             } catch {
                 self.error = error.localizedDescription
             }
