@@ -96,6 +96,11 @@ final class Library {
                 catch { assertionFailure(error.localizedDescription) }
             }
         }
+        #if KEPT_NOTIFICATION_TESTS
+        if ProcessInfo.processInfo.environment["KEPT_UI_NOTIFICATION"] == "1" {
+            try await ReminderDeliveryTest().run(in: library)
+        }
+        #endif
         return library
     }
     #endif

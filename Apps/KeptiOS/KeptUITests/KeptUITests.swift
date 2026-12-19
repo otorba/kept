@@ -103,6 +103,23 @@ final class KeptUITests: XCTestCase {
         }
     }
 
+    #if KEPT_NOTIFICATION_TESTS
+    func testReminderDeliveryAndCancellation() {
+        app.launchEnvironment["KEPT_UI_NOTIFICATION"] = "1"
+        app.launchEnvironment["KEPT_UI_SET"] = """
+        {"format":"flashcards/1","title":"Notification test","kind":"general",
+         "cards":[{"front":"Question","back":"Answer"}]}
+        """
+        start(dark: false)
+        #if targetEnvironment(simulator)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
+        if allow.waitForExistence(timeout: 6) { allow.tap() }
+        #endif
+        XCTAssertTrue(button("Notification test").waitForExistence(timeout: 110), app.debugDescription)
+        app.terminate()
+    }
+    #endif
+
     func testDailyBackup() {
         launch(dark: false, count: 1)
         openVaultSettings()
