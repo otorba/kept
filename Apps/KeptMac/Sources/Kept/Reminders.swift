@@ -7,9 +7,14 @@ import UserNotifications
     let remove: ([String]) -> Void
     let add: (UNNotificationRequest) async throws -> Void
 
+    private static var appCenter: UNUserNotificationCenter? {
+        // An unhosted XCTest runner has a bundle ID but no registered application.
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return nil }
+        return .current()
+    }
+
     static var system: Self? {
-        guard Bundle.main.bundleIdentifier != nil else { return nil }
-        let center = UNUserNotificationCenter.current()
+        guard let center = appCenter else { return nil }
         return Self(
             authorized: { await center.notificationSettings().authorizationStatus == .authorized },
             remove: { center.removePendingNotificationRequests(withIdentifiers: $0) },
@@ -29,8 +34,8 @@ import UserNotifications
     }
 
     static func authorize() async throws {
-        guard Bundle.main.bundleIdentifier != nil else { throw Failure.bundle }
-        guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
+        guard let center = appCenter else { throw Failure.bundle }
+        guard try await center.requestAuthorization(options: [.alert, .sound]) else {
             throw Failure.denied
         }
     }
