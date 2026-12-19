@@ -68,9 +68,14 @@ this device's progress log. Escape ends a session early.
 **Set aside** skips the card until its return date. The **Set aside** tab on the set
 lets you restore cards without losing their schedules.
 
-In **Learn** and **Automatic** Review, a correct vocabulary choice leads to typing.
+**Learn** and **Automatic** Review introduce new vocabulary in groups of up to five.
+Read the word, definition and example, then start practice. New and Learning words move
+from choices to typing. Familiar words start with typing. For Mastered words, fill in
+the missing term in your saved example when possible, or type it from the definition.
+
+A correct vocabulary choice alone leaves the schedule unchanged.
 Recall the word without a miss to earn Good. A miss at either stage earns Again,
-even if you get the retry right. Leaving after a correct choice alone gives no grade.
+even if you get the retry right.
 General cards keep their first answer. **Write** lets you correct a grading
 mistake before continuing. **Match** records your best time. **Test** scores up to
 ten questions. Match and Test leave the Review schedule unchanged.

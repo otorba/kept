@@ -28,7 +28,10 @@ final class Practice {
     private var index = 0
     private var next: [Card] = []
     private var typing: Set<CardID> = []
-    private var graded: Set<CardID> = []
+    private var misses: [CardID: Int] = [:]
+    private static let groupSize = 5
+    private(set) var introductions: ArraySlice<Card> = []
+    private(set) var context: String?
     private(set) var known = 0
     private(set) var round = 1
     private(set) var options: [String] = []
@@ -68,23 +71,55 @@ final class Practice {
         return !options.isEmpty && (review == nil || isVocabulary(current))
     }
 
+    var hint: Character? {
+        guard let current, options.isEmpty, response == nil,
+              misses[current.id, default: 0] >= 2,
+              let initial = current.front.first, initial.isLetter,
+              current.front.dropFirst().contains(where: \.isLetter) else { return nil }
+        return initial
+    }
+
+    func nextWord() {
+        introductions = introductions.dropFirst()
+        if introductions.isEmpty { prepareQuestion() }
+    }
+
     private func prepare() {
         response = nil
         correct = false
+        context = nil
+        options = []
+        if mode == .learn, round == 1, index.isMultiple(of: Self.groupSize) {
+            let now = Date.now
+            introductions = cards[index...].prefix(Self.groupSize).filter { card in
+                isVocabulary(card) && library.schedules[card.id] == nil
+                    && !library.aside.needsCheck(card.id, at: now)
+            }[...]
+            if !introductions.isEmpty { return }
+        }
+        prepareQuestion()
+    }
+
+    private func prepareQuestion() {
         guard let current, mode == .learn, !typing.contains(current.id) else {
-            options = []
             return
         }
-        if review != nil, let level = library.schedules[current.id]?.level, level == .familiar || level == .mastered {
-            options = []
-            return
+        let word = isVocabulary(current)
+        let level = library.schedules[current.id]?.level
+        let strong = level == .familiar || level == .mastered
+        let returning = word && library.aside.needsCheck(current.id, at: .now)
+        if !returning {
+            if strong && (word || review != nil) {
+                if word && level == .mastered { context = current.missingTerm }
+            } else {
+                options = bank.choices(for: current)
+            }
         }
-        options = bank.choices(for: current)
         if options.isEmpty { typing.insert(current.id) }
     }
 
     func check(_ text: String) {
-        guard let current, response == nil else { return }
+        guard introductions.isEmpty, let current, response == nil else { return }
         answeredAt = .now
         response = text
         correct = options.isEmpty
@@ -99,10 +134,12 @@ final class Practice {
         let passed = correct || override
         // A vocabulary choice can reveal a miss, but only typing can earn Good.
         let needsRecall = passed && movesToTyping
+        let adaptive = mode == .learn && isVocabulary(current)
+        let shouldGrade = adaptive ? !needsRecall && misses[current.id] == nil : round == 1
         let event: ProgressEvent?
         if setAside {
             event = .init(at: .now, card: current.id, kind: .aside)
-        } else if !graded.contains(current.id) && !(needsRecall && isVocabulary(current)) {
+        } else if shouldGrade {
             event = library.gradeEvent(current.id, passed ? .good : .again, at: answeredAt)
         } else {
             event = nil
@@ -118,7 +155,7 @@ final class Practice {
             known += 1
             typing.remove(current.id)
         } else {
-            if event != nil { graded.insert(current.id) }
+            if adaptive && !passed { misses[current.id, default: 0] += 1 }
             if passed { typing.insert(current.id) }
             next.append(current)
         }

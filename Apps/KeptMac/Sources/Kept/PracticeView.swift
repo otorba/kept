@@ -39,13 +39,19 @@ struct PracticeView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(title: session.title, mode: session.review == nil ? session.mode.rawValue : "", finish: { advance(end: true) }) {
-                if session.response == nil {
+                if session.introductions.isEmpty && session.response == nil {
                     Button("Set aside", systemImage: "archivebox") { advance(aside: true) }.buttonStyle(ActionStyle())
                 }
-                Text(!compact && session.mode == .learn ? "Round \(session.round)" : session.progress).monospacedDigit()
+                if !session.introductions.isEmpty {
+                    Text("\(session.introductions.startIndex + 1) of \(session.introductions.endIndex)").monospacedDigit()
+                } else {
+                    Text(!compact && session.mode == .learn ? "Round \(session.round)" : session.progress).monospacedDigit()
+                }
             }
             ScrollView {
-                if let card = session.current {
+                if let word = session.introductions.first {
+                    introduction(word)
+                } else if let card = session.current {
                     VStack(spacing: 24) {
                         if !compact && session.mode == .learn && session.review == nil {
                             HStack(spacing: compact ? 3 : 8) {
@@ -64,12 +70,21 @@ struct PracticeView: View {
                                 Text(session.title).font(.footnote.bold()).foregroundStyle(Palette.accentText)
                                     .padding(.horizontal, 10).padding(.vertical, 5)
                                     .background(Palette.accentSoft, in: Capsule())
-                            } else {
+                            } else if session.context == nil {
                                 Text("Definition").fontWeight(.semibold).foregroundStyle(Palette.textSecondary)
                             }
-                            Text(card.back).font(.system(size: compact ? 28 : 30, weight: .semibold))
-                            Text(session.options.isEmpty ? "Type the term." : "Which term has this meaning?")
-                                .foregroundStyle(Palette.textSecondary)
+                            Text(session.context ?? card.back).font(.system(size: compact ? 28 : 30, weight: .semibold))
+                            if session.context != nil {
+                                Text(card.back).font(.headline)
+                            }
+                            if let hint = session.hint {
+                                Text("Starts with \(String(hint))").foregroundStyle(Palette.accentText)
+                            } else if session.options.isEmpty {
+                                Text(session.context == nil ? "Type the term." : "Type the missing term.")
+                                    .foregroundStyle(Palette.textSecondary)
+                            } else {
+                                Text("Which term has this meaning?").foregroundStyle(Palette.textSecondary)
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(compact ? 24 : 34).panel(radius: 24).shadow(color: .black.opacity(0.05), radius: 12, y: 7)
@@ -78,6 +93,7 @@ struct PracticeView: View {
                         } else if session.response == nil {
                             HStack {
                                 TextField("Type the term", text: $input).textFieldStyle(.plain)
+                                    .autocorrectionDisabled()
                                     .font(.system(size: 20)).focused($focused)
                                     .padding(.horizontal, 18).frame(height: 54)
                                     .panel(border: Palette.accent).onSubmit { session.check(input) }
@@ -103,6 +119,29 @@ struct PracticeView: View {
         }
         .background(Palette.inset.ignoresSafeArea())
         .disabled(session.saving).fileAlert($error)
+    }
+
+    private func introduction(_ card: Card) -> some View {
+        VStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
+                Label("New word", systemImage: "book").font(.headline).foregroundStyle(Palette.accentText)
+                Text(card.front).font(.system(size: compact ? 34 : 40, weight: .bold))
+                Text(card.back).font(.title2)
+                if let example = card.example {
+                    Divider()
+                    Text(example).font(.title3).italic().foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .padding(compact ? 24 : 34).frame(maxWidth: .infinity, alignment: .leading)
+            .panel(radius: 24).shadow(color: .black.opacity(0.05), radius: 12, y: 7)
+            Button(action: session.nextWord) {
+                Text(session.introductions.count == 1 ? "Start practice" : "Next word")
+                    .frame(maxWidth: .infinity, minHeight: compact ? 54 : 44)
+            }
+            .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+        }
+        .padding(.horizontal, compact ? 16 : 0).frame(maxWidth: 680)
+        .padding(.vertical, compact ? 18 : 88).frame(maxWidth: .infinity)
     }
 
     private func stage(_ title: String, count: Int, active: Bool = false) -> some View {
@@ -175,7 +214,7 @@ struct PracticeView: View {
                 try await session.advance(override: override, setAside: aside)
                 input = ""
                 if end || session.current == nil { finish() }
-                else { focused = session.options.isEmpty }
+                else { focused = session.introductions.isEmpty && session.options.isEmpty }
             } catch { self.error = error.localizedDescription }
         }
     }

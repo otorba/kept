@@ -146,11 +146,129 @@ import Testing
         }
     }
 
-    @Test func practiceOnlySchedulesTheFirstAnswer() async throws {
+    @Test func strongerVocabularyAndReturningChecksSkipChoices() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("one,1\ntwo,2\nthree,3")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let past = Date.now - 200 * 86400
+        try await library.record(.init(at: past, card: cards[0].id, kind: .sort(.familiar)))
+        try await library.record(.init(at: past, card: cards[1].id, kind: .aside))
+        try await library.record(.init(at: past, card: cards[2].id, kind: .review(.easy)))
+        try await library.record(.init(at: past + 10 * 86400, card: cards[2].id, kind: .review(.easy)))
+        #expect(library.schedules[cards[2].id]?.level == .mastered)
+        let session = Practice(library: library, entry: entry, mode: .learn)
+        for card in cards {
+            #expect(session.current == card)
+            #expect(session.options.isEmpty)
+            session.check(card.front)
+            try await session.advance()
+        }
+        #expect(session.current == nil)
+        #expect(library.activeCards(in: entry) == [cards[0], cards[2]])
+    }
+
+    @Test func missedContextFallsBackToDefinitionThenAddsAHintWithoutExtraGrades() async throws {
+        let library = try await makeLibrary()
+        let card = Card(id: .random(), front: "ramp up", back: "increase", example: "We ramp up production.")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: [card]), replacing: nil)
+        try await library.configure(entry, include: true)
+        let past = Date.now - 365 * 86400
+        for day in [0, 10] {
+            try await library.record(.init(at: past + Double(day * 86400), card: card.id, kind: .review(.easy)))
+        }
+        let plan = library.reviewPlan()
+        let report = ReviewSummary(plan: plan, entries: library.entries)
+        let session = Practice(library: library, cards: plan.cards, title: "Review",
+                               vocabulary: false, mode: .learn, review: report)
+        #expect(session.context == "We ______ production.")
+        for attempt in 1...2 {
+            #expect(session.hint == nil)
+            session.check("")
+            try await session.advance()
+            #expect(session.context == nil)
+            #expect(session.options.isEmpty)
+            #expect(session.round == attempt + 1)
+        }
+        #expect(session.hint == "r")
+        session.check(card.front)
+        try await session.advance()
+        #expect(session.current == nil)
+        #expect(report.missed == [card])
+        #expect(report.correct == 0)
+        let other = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
+        #expect(other.schedules[card.id]?.phase == .relearning(step: 0))
+        #expect(try other.vault.readProgress().map(\.event.kind) == [.review(.easy), .review(.easy), .review(.again)])
+    }
+
+    @Test func mixedReviewOnlyIntroducesNewVocabulary() async throws {
+        let library = try await makeLibrary()
+        let words = try CardImport.delimited("one,1\ntwo,2")
+        let fact = Card(id: .random(), front: "Sun", back: "A star")
+        for set in [CardSet(title: "Words", kind: .vocabulary, cards: words),
+                    CardSet(title: "Facts", kind: .general, cards: [fact])] {
+            let entry = try await library.save(set, replacing: nil)
+            try await library.configure(entry, include: true)
+        }
+        try await library.record(.init(at: .now - 20 * 86400, card: words[1].id, kind: .sort(.familiar)))
+        let plan = library.reviewPlan()
+        let report = ReviewSummary(plan: plan, entries: library.entries)
+        let session = Practice(library: library, cards: plan.cards, title: "Review",
+                               vocabulary: false, mode: .learn, review: report)
+        #expect(Array(session.introductions) == [words[0]])
+        session.nextWord()
+        for card in plan.cards {
+            #expect(session.current == card)
+            #expect(session.options.isEmpty == (card == words[1]))
+            session.check(card.front)
+            try await session.advance()
+        }
+        #expect(report.correct == 2)
+        #expect(session.current == words[0])
+        #expect(session.introductions.isEmpty)
+        #expect(session.options.isEmpty)
+        session.check(words[0].front)
+        try await session.advance()
+        #expect(report.correct == 3)
+        #expect(session.current == nil)
+        #expect(try library.vault.readProgress().count == 4)
+    }
+
+    @Test func introductionsStopAtFiveAndNeverGradeUnfinishedWords() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("one,1\ntwo,2\nthree,3\nfour,4\nfive,5\nsix,6")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let session = Practice(library: library, entry: entry, mode: .learn)
+        #expect(session.introductions.elementsEqual(cards.prefix(5)))
+        for _ in 0..<5 { session.nextWord() }
+        for card in cards.prefix(5) {
+            session.check(card.front)
+            try await session.advance()
+        }
+        #expect(Array(session.introductions) == [cards[5]])
+        #expect(try library.vault.readProgress().isEmpty)
+        session.nextWord()
+        session.check(cards[5].front)
+        try await session.advance()
+        #expect(session.round == 2)
+        #expect(session.options.isEmpty)
+        #expect(session.introductions.isEmpty)
+        #expect(try library.vault.readProgress().isEmpty)
+        let write = Practice(library: library, entry: entry, mode: .write)
+        #expect(write.introductions.isEmpty)
+        #expect(write.options.isEmpty)
+    }
+
+    @Test func missedChoiceAndWriteOverrideEachGiveOneGrade() async throws {
         let library = try await makeLibrary()
         let cards = [Card(id: .random(), front: "one", back: "1"), Card(id: .random(), front: "two", back: "2")]
         let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
         let learn = Practice(library: library, entry: entry, mode: .learn)
+        #expect(Array(learn.introductions) == cards)
+        for card in cards {
+            #expect(learn.introductions.first == card)
+            learn.nextWord()
+        }
+        #expect(try library.vault.readProgress().isEmpty)
         #expect(learn.options.count == 2)
         learn.check("two")
         try await learn.advance()

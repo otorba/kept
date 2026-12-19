@@ -4,20 +4,18 @@ import XCTest
 final class KeptUITests: XCTestCase {
     private let app = XCUIApplication()
 
-    private func launch(dark: Bool, single: Bool = false) {
-        app.launchEnvironment["KEPT_UI_SET"] = single ? """
-        {"format":"flashcards/1","title":"Phrasal verbs - work","kind":"vocabulary","cards":[
-            {"front":"ramp up","back":"increase"}
-        ]}
-        """ : """
-        {"format":"flashcards/1","title":"Phrasal verbs - work","kind":"vocabulary","cards":[
-            {"front":"ramp up","back":"to increase the level or speed of an activity"},
-            {"front":"roll out","back":"to release a product or feature in steps"},
-            {"front":"sign off","back":"to give formal approval"},
-            {"front":"phase out","back":"to stop using something in steps"},
-            {"front":"push back","back":"to disagree with a plan or a request"},
-            {"front":"follow up","back":"to take more action after an earlier contact"}
-        ]}
+    private func launch(dark: Bool, count: Int = 6) {
+        let cards = [
+            #"{"id":"ramp","front":"ramp up","back":"to increase the level or speed of an activity","example":"We ramp up production in June."}"#,
+            #"{"front":"roll out","back":"to release a product or feature in steps"}"#,
+            #"{"front":"sign off","back":"to give formal approval"}"#,
+            #"{"front":"phase out","back":"to stop using something in steps"}"#,
+            #"{"front":"push back","back":"to disagree with a plan or a request"}"#,
+            #"{"front":"follow up","back":"to take more action after an earlier contact"}"#
+        ]
+        app.launchEnvironment["KEPT_UI_SET"] = """
+        {"format":"flashcards/1","title":"Phrasal verbs - work","kind":"vocabulary",
+         "cards":[\(cards.prefix(count).joined(separator: ","))]}
         """
         start(dark: dark)
         XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 10), app.debugDescription)
@@ -96,6 +94,14 @@ final class KeptUITests: XCTestCase {
             #endif
             press(button("Learn"))
             XCTAssertTrue(button("End session").waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertTrue(app.staticTexts["ramp up"].waitForExistence(timeout: 3), app.debugDescription)
+            XCTAssertTrue(app.staticTexts["to increase the level or speed of an activity"].exists)
+            XCTAssertTrue(app.staticTexts["We ramp up production in June."].exists)
+            XCTAssertFalse(button("Check").exists)
+            capture("First exposure")
+            for _ in 1..<5 { press(button("Next word")) }
+            XCTAssertTrue(app.staticTexts["push back"].exists)
+            press(button("Start practice"))
             capture("Learn")
             #if os(iOS)
             XCTAssertTrue(app.staticTexts["1 of 6"].exists)
@@ -210,14 +216,77 @@ final class KeptUITests: XCTestCase {
         }
     }
 
+    func testMasteredVocabulary() {
+        app.launchEnvironment["KEPT_UI_PROGRESS"] = """
+        {"at":"2025-01-01T10:00:00.000Z","card":"ramp","type":"review","grade":4}
+        {"at":"2025-01-11T10:00:00.000Z","card":"ramp","type":"review","grade":4}
+        """
+        for dark in [false, true] {
+            launch(dark: dark, count: 1)
+            press(button("Phrasal verbs"))
+            press(button("Learn"))
+            XCTAssertTrue(app.staticTexts["We ______ production in June."].waitForExistence(timeout: 3), app.debugDescription)
+            XCTAssertFalse(app.staticTexts["We ramp up production in June."].exists)
+            capture("In context")
+            for _ in 0..<2 {
+                press(button("I do not know"))
+                XCTAssertTrue(app.staticTexts["We ramp up production in June."].waitForExistence(timeout: 3))
+                press(button("Continue"))
+                XCTAssertFalse(app.staticTexts["We ______ production in June."].exists)
+            }
+            XCTAssertTrue(app.staticTexts["Starts with r"].waitForExistence(timeout: 3))
+            capture("Recall hint")
+            let field = app.textFields.firstMatch
+            press(field)
+            field.typeText("ramp up")
+            press(button("Check"))
+            press(button("Continue"))
+            XCTAssertTrue(button("Flashcards").waitForExistence(timeout: 3))
+            app.terminate()
+        }
+    }
+
+    func testVocabularyReview() {
+        for dark in [false, true] {
+            launch(dark: dark, count: 2)
+            press(button("Open Review"))
+            press(button("Start review"))
+            press(button("Next word"))
+            press(button("Start practice"))
+            let firstPrompt = app.staticTexts["to increase the level or speed of an activity"]
+            for _ in 0..<2 {
+                let term = firstPrompt.exists ? "ramp up" : "roll out"
+                press(app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR title CONTAINS %@", term, term)).firstMatch)
+                XCTAssertTrue(app.staticTexts["The card moves to Typing."].waitForExistence(timeout: 3))
+                press(button("Continue"))
+            }
+            capture("Recall")
+            press(button("I do not know"))
+            press(button("Continue"))
+            for _ in 0..<2 {
+                let field = app.textFields.firstMatch
+                press(field)
+                field.typeText(firstPrompt.exists ? "ramp up" : "roll out")
+                press(button("Check"))
+                XCTAssertTrue(app.staticTexts["Correct"].waitForExistence(timeout: 3))
+                press(button("Continue"))
+            }
+            XCTAssertTrue(app.staticTexts["1 missed"].waitForExistence(timeout: 4), app.debugDescription)
+            XCTAssertTrue(app.staticTexts["1 correct at the first try"].exists)
+            capture("Recall summary")
+            app.terminate()
+        }
+    }
+
     func testReviewAndRestore() {
         for dark in [false, true] {
-            launch(dark: dark, single: true)
+            launch(dark: dark, count: 1)
             press(button("Open Review"))
             press(button("Review settings"))
             capture("Review settings")
             press(button("Cancel"))
             press(button("Start review"))
+            press(button("Start practice"))
             press(button("I do not know"))
             press(button("Continue"))
             let field = app.textFields.firstMatch

@@ -75,6 +75,9 @@ final class Library {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let library = try await load(folder, creating: true, device: DeviceID("uitest")!)
         let entry = try await library.save(SetFile.decode(Data(input.utf8)).set, replacing: nil)
+        if let log = ProcessInfo.processInfo.environment["KEPT_UI_PROGRESS"] {
+            for event in ProgressLog.parse(Data(log.utf8)) { try await library.record(event) }
+        }
         try await library.configure(entry, include: true, sort: true)
         return library
     }

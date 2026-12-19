@@ -35,6 +35,19 @@ the fuzz is seeded from the card id and the event's `at`.
 | Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. "I was right" turns Again into Good before it is written. |
 | Match, Test | none. A Test does not change the schedule (AGENTS.md). Match has no per-card answer. |
 
+Vocabulary in Learn and automatic Review uses the existing levels on both devices.
+
+- Before each group of five first-round questions, show only the new vocabulary in that group
+  with its definition and optional example. A preview never writes progress or consumes a slot.
+  An ungraded word remains new when the session ends.
+- New and Learning words start with choices where possible, then require typing in a later round.
+  Familiar words go straight to typing. Mastered words use the saved example with the term
+  blanked out, plus the definition. Fall back to the definition if no usable sentence exists.
+- A six-month vocabulary check starts with typing from the definition, without a preview.
+- Once a typed answer is missed, retries use the definition. After two misses on a word in
+  the session, typed retries show its initial letter if it starts with a letter and has another.
+  Only the graded attempt counts in the Review summary. Progress files still contain ordinary FSRS grades.
+
 ## 4. Levels
 
 | Level | Rule |

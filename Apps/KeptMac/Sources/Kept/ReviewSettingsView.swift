@@ -44,7 +44,7 @@ struct ReviewSettingsView: View {
                         Picker("Questions", selection: $draft.questions) {
                             ForEach(ReviewSettings.Questions.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                         }
-                        Text("Automatic uses choice for weak cards and typing for strong cards.").foregroundStyle(Palette.textSecondary)
+                        Text("Automatic introduces new words, then asks you to type them. Mastered words use examples when available.").foregroundStyle(Palette.textSecondary)
                     }
                     section("Sets in Review") {
                         ForEach(library.entries) { entry in
