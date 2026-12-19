@@ -1,12 +1,12 @@
 # Kept
 
-Native flashcard app. Swift and SwiftUI only. Mac app first (Apple Silicon), iPhone app later.
+Native flashcard app. Swift and SwiftUI only. Apple Silicon Mac and iPhone.
 Minimum versions: macOS 27 and iOS 27. Use the newest APIs.
 
 ## Workflow
 
-Share a short plan and start work. No formal spec process. Build KeptCore with tests first, then the
-Mac screens, import and finally iPhone. Cover file formats, log merging and scheduling with unit tests.
+Share a short plan and start work. No formal spec process. Test KeptCore first. Share study and vault logic
+between the Mac and iPhone targets. Cover file formats, log merging and scheduling with unit tests.
 Document format changes in `docs/format.md` before changing the reader or writer.
 
 Use the light and dark artboards in `docs/design/` for layout, copy and colors. Build native SwiftUI
@@ -38,6 +38,15 @@ Build the local release bundle with `make -C Apps/KeptMac app`. It includes an i
 Run the KeptCore tests with `swift test --package-path Packages/KeptCore`. With Command Line Tools only (no Xcode),
 SwiftPM does not find the Swift Testing macros; add
 `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`.
+
+The iPhone project shares Swift sources from `Apps/KeptMac/Sources/Kept`.
+For shared UI changes, also build the iPhone target from the repository root with Xcode.
+
+```sh
+xcodebuild -project Apps/KeptiOS/Kept.xcodeproj -scheme Kept -configuration Debug \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath Apps/KeptiOS/DerivedData \
+  CODE_SIGNING_ALLOWED=NO build
+```
 
 ## Rules that the screens do not show
 
