@@ -47,6 +47,20 @@ final class KeptUITests: XCTestCase {
         #endif
     }
 
+    func testReconnectsWithoutReopeningOrForgettingTheVault() {
+        app.launchEnvironment["KEPT_UI_OUTAGE"] = "1"
+        launch(dark: false)
+        XCTAssertTrue(app.staticTexts["Reconnecting to vault…"].waitForExistence(timeout: 4), app.debugDescription)
+        XCTAssertFalse(button("New set").isEnabled)
+        XCTAssertTrue(app.staticTexts["Reconnecting to vault…"].waitForNonExistence(timeout: 14))
+        XCTAssertTrue(button("New set").isEnabled)
+        press(button("Phrasal verbs"))
+        XCTAssertTrue(button("Edit set").waitForExistence(timeout: 3))
+        relaunch(dark: true)
+        XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 5))
+        app.terminate()
+    }
+
     func testReopenAndForgetVault() {
         launch(dark: false)
         relaunch(dark: true)

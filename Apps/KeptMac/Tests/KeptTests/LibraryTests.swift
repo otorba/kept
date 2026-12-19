@@ -32,14 +32,15 @@ import Testing
         try FileManager.default.moveItem(at: library.vault.vaultFile, to: offline)
         let failed = VaultSession(defaults: defaults)
         await failed.resume()
-        #expect(failed.error != nil)
+        #expect(failed.reconnecting != nil)
+        #expect(failed.error == nil)
         #expect(failed.library == nil)
         #expect(!FileManager.default.fileExists(atPath: library.vault.vaultFile.path))
         try FileManager.default.moveItem(at: offline, to: library.vault.vaultFile)
-        let retry = VaultSession(defaults: defaults)
-        await retry.resume()
-        #expect(retry.library != nil)
-        retry.close()
+        await failed.resume()
+        #expect(failed.library != nil)
+        #expect(failed.reconnecting == nil)
+        failed.close()
         let last = VaultSession(defaults: defaults)
         await last.resume()
         #expect(last.library == nil)
@@ -456,6 +457,50 @@ import Testing
         #expect(other.settings.sorting.isEmpty)
         #expect(other.stats(for: entry, at: .now).counts == [.new: 1, .familiar: 1])
         #expect(try other.vault.readProgress().count == 3)
+    }
+
+    @Test(arguments: ["sets", "progress"])
+    func missingSyncedFolderPreservesLoadedStateUntilItReturns(folder: String) async throws {
+        let library = try await makeLibrary()
+        let card = Card(id: .random(), front: "Q", back: "A")
+        let entry = try await library.save(CardSet(title: "Words", kind: .general, cards: [card]), replacing: nil)
+        try await library.record(.init(at: .now, card: card.id, kind: .aside))
+        _ = try await library.refresh()
+        let location = library.vault.root.appending(path: folder)
+        let offline = location.appendingPathExtension("offline")
+        try FileManager.default.moveItem(at: location, to: offline)
+        await #expect(throws: (any Error).self) { try await library.refresh() }
+        #expect(library.entries.first?.id == entry.id)
+        #expect(library.activeCards(in: entry).isEmpty)
+        try FileManager.default.moveItem(at: offline, to: location)
+        let other = try Vault(opening: library.vault.root, device: DeviceID("phone")!)
+        try other.append(.init(at: .now + 5, card: card.id, kind: .restore))
+        _ = try await library.refresh()
+        #expect(library.activeCards(in: entry) == [card])
+    }
+
+    @Test func offlineReplicasConvergeAfterLateDeliveryWithoutDuplicatingGrades() async throws {
+        let mac = try await makeLibrary()
+        let card = Card(id: .random(), front: "Q", back: "A")
+        let entry = try await mac.save(CardSet(title: "Words", kind: .general, cards: [card]), replacing: nil)
+        try await mac.configure(entry, include: true)
+        let copy = mac.vault.root.appendingPathExtension("phone")
+        try FileManager.default.copyItem(at: mac.vault.root, to: copy)
+        let phone = try await Library.load(copy, creating: false, device: DeviceID("phone")!)
+        let start = Date(timeIntervalSince1970: 1750000000)
+        try await mac.record(.init(at: start + 300, card: card.id, kind: .review(.good)))
+        try await phone.record(.init(at: start, card: card.id, kind: .review(.again)))
+        try await phone.record(.init(at: start + 300, card: card.id, kind: .review(.hard)))
+        #expect(mac.schedules != phone.schedules)
+        for (from, to) in [(mac, phone), (phone, mac)] {
+            let log = from.vault.ownLog
+            try FileManager.default.copyItem(at: log, to: to.vault.progressFolder.appending(path: log.lastPathComponent))
+            _ = try await to.refresh()
+            _ = try await to.refresh()
+            #expect(try to.vault.readProgress().map(\.event.kind) == [.review(.again), .review(.good), .review(.hard)])
+        }
+        #expect(mac.schedules == phone.schedules)
+        #expect(mac.reviewPlan(at: start + 86400).cards == phone.reviewPlan(at: start + 86400).cards)
     }
 
     @Test func refreshReplaysExternalChangesAndDetectsFileRemoval() async throws {

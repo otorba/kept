@@ -20,15 +20,15 @@ struct VaultFiles: Sendable {
     let sets: [String: Stamp]
     let logs: [String: Stamp]
 
-    init(_ vault: Vault) throws {
+    init(_ vault: Vault, previous: VaultFiles? = nil) throws {
         header = try Stamp(vault.vaultFile)
-        sets = try Self.list(vault.setsFolder, ext: "json")
-        logs = try Self.list(vault.progressFolder, ext: "log")
+        sets = try Self.list(vault.setsFolder, ext: "json", required: previous?.sets.isEmpty == false)
+        logs = try Self.list(vault.progressFolder, ext: "log", required: previous?.logs.isEmpty == false)
     }
 
-    private static func list(_ folder: URL, ext: String) throws -> [String: Stamp] {
+    private static func list(_ folder: URL, ext: String, required: Bool) throws -> [String: Stamp] {
         let manager = FileManager.default
-        guard manager.fileExists(atPath: folder.path(percentEncoded: false)) else { return [:] }
+        guard required || manager.fileExists(atPath: folder.path(percentEncoded: false)) else { return [:] }
         let files = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys),
                                                     options: .skipsHiddenFiles)
         var stamps: [String: Stamp] = [:]

@@ -11,6 +11,14 @@ final class VaultSession {
     var backupsRoot: URL?
     private(set) var loading = false
     var error: String?
+    private(set) var reconnecting: String?
+
+    static func unavailable(_ error: Error) -> Bool {
+        let problem = error as NSError
+        return error as? Vault.OpenError == .missingVaultFile || problem.domain == NSURLErrorDomain ||
+            (problem.domain == NSCocoaErrorDomain && [NSFileNoSuchFileError, NSFileReadNoSuchFileError,
+                NSFileReadUnknownError].contains(problem.code))
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -24,6 +32,7 @@ final class VaultSession {
     }
 
     func close() {
+        reconnecting = nil
         defaults.removeObject(forKey: key)
         backupsRoot = nil
         library = nil
@@ -32,7 +41,7 @@ final class VaultSession {
     }
 
     func resume() async {
-        guard library == nil else { return }
+        guard library == nil, !loading else { return }
         loading = true
         defer { loading = false }
         do {
@@ -46,13 +55,19 @@ final class VaultSession {
             var stale = false
             let url = try URL(resolvingBookmarkData: bookmark, options: [.withoutUI],
                               relativeTo: nil, bookmarkDataIsStale: &stale)
-            await open(url, creating: false)
+            await open(url, creating: false, resuming: true)
         } catch {
+            if Self.unavailable(error) {
+                reconnecting = error.localizedDescription
+                return
+            }
+            reconnecting = nil
             self.error = error.localizedDescription
         }
     }
 
-    func open(_ url: URL, creating: Bool) async {
+    func open(_ url: URL, creating: Bool, resuming: Bool = false) async {
+        if !resuming { reconnecting = nil }
         loading = true
         defer { loading = false }
         let scoped = url.startAccessingSecurityScopedResource()
@@ -65,6 +80,12 @@ final class VaultSession {
             }
             backupsRoot = nil
         } catch {
+            if resuming, Self.unavailable(error) {
+                reconnecting = error.localizedDescription
+                if scoped { url.stopAccessingSecurityScopedResource() }
+                return
+            }
+            reconnecting = nil
             if !creating, library == nil, backupsRoot == nil,
                let copies = try? Vault.backups(in: url), !copies.isEmpty {
                 backupsRoot = url
@@ -77,6 +98,7 @@ final class VaultSession {
     }
 
     private func remember(_ loaded: Library) {
+        reconnecting = nil
         library = loaded
         do {
             let data = try loaded.vault.root.bookmarkData()
@@ -85,6 +107,20 @@ final class VaultSession {
             defaults.removeObject(forKey: key)
             self.error = "Kept opened this vault but could not remember it for next time. \(error.localizedDescription)"
         }
+    }
+}
+
+struct ReconnectBanner: View {
+    let message: String
+    let close: () -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("Reconnecting to vault…").bold()
+            Text(message).font(.caption).multilineTextAlignment(.center)
+            Button("Open another vault", action: close).buttonStyle(.bordered)
+        }
+        .padding().frame(maxWidth: .infinity).background(.regularMaterial)
     }
 }
 
@@ -105,6 +141,11 @@ struct RootView: View {
                     .id(library.vault.root).environment(session)
             } else {
                 WelcomeView(choose: choose)
+                    .safeAreaInset(edge: .top) {
+                        if let message = session.reconnecting {
+                            ReconnectBanner(message: message, close: session.close)
+                        }
+                    }
             }
         }
         .disabled(session.loading)
@@ -125,6 +166,11 @@ struct RootView: View {
             }
             #endif
             await session.resume()
+            while session.reconnecting != nil {
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                guard session.reconnecting != nil else { return }
+                await session.resume()
+            }
         }
     }
 

@@ -49,26 +49,31 @@ struct LibraryView: View {
             }
             .task(id: browsing) {
                 guard browsing else { return }
-                do {
-                    while !Task.isCancelled {
+                while !Task.isCancelled {
+                    do {
                         if try await library.refresh(), let id = selection?.id {
                             selection = library.entries.first { $0.id == id }
                         }
+                        refreshError = nil
                         do { try await library.maintain() }
                         catch {
                             if !Task.isCancelled { maintenanceError = error.localizedDescription }
                         }
-                        try await Task.sleep(for: .seconds(4))
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        if !VaultSession.unavailable(error), refreshError != error.localizedDescription {
+                            maintenanceError = error.localizedDescription
+                        }
+                        refreshError = error.localizedDescription
                     }
-                } catch {
-                    if !Task.isCancelled { refreshError = error.localizedDescription }
+                    try? await Task.sleep(for: .seconds(4))
                 }
             }
             .fileAlert($maintenanceError)
             .disabled(refreshError != nil)
-            .alert("Reopen the vault", isPresented: Binding(get: { refreshError != nil }, set: { _ in })) {
-                Button("OK", action: close)
-            } message: { Text(refreshError ?? "") }
+            .safeAreaInset(edge: .top) {
+                if let refreshError { ReconnectBanner(message: refreshError, close: close) }
+            }
         }
     }
 

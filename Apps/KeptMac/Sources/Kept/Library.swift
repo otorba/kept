@@ -83,6 +83,16 @@ final class Library {
             for event in ProgressLog.parse(Data(log.utf8)) { try await library.record(event) }
         }
         try await library.configure(entry, include: true, sort: true)
+        if ProcessInfo.processInfo.environment["KEPT_UI_OUTAGE"] == "1" {
+            let header = library.vault.vaultFile
+            let offline = folder.appending(path: "offline")
+            try FileManager.default.moveItem(at: header, to: offline)
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                do { try FileManager.default.moveItem(at: offline, to: header) }
+                catch { assertionFailure(error.localizedDescription) }
+            }
+        }
         return library
     }
     #endif
@@ -95,7 +105,7 @@ final class Library {
         let before = files
         let previous = settings
         let changes = try await Task.detached {
-            let after = try VaultFiles(vault)
+            let after = try VaultFiles(vault, previous: before)
             let settings = after.header == before.header ? previous : try vault.readSettings()
             let entries = after.sets == before.sets ? nil : try vault.readSets()
             let progress = after.logs == before.logs && settings.target == previous.target ? nil :
