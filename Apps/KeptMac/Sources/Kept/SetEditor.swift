@@ -101,7 +101,7 @@ struct SetEditor: View {
                     if addCards, let last = draft.cards.last {
                         reader.scrollTo(last.id)
                         focus = .front(last.id)
-                    } else { focus = .title }
+                    } else if !compact || original == nil { focus = .title }
                 }
                 .onChange(of: draft.cards.last?.id) { _, id in
                     if let id { reader.scrollTo(id, anchor: .bottom) }

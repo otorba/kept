@@ -72,7 +72,11 @@ struct SortView: View {
             }
             ProgressView(value: Double(session.sorted), total: Double(session.entry.set.cards.count))
             ScrollView {
-                VStack(spacing: 24) {
+                VStack(spacing: compact ? 14 : 24) {
+                    if compact {
+                        Text("**Sort the cards**  \(session.entry.set.title)")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     if let card = session.current {
                         VStack(spacing: 18) {
                             Text(card.front).font(.system(size: 40, weight: .bold))
@@ -82,12 +86,19 @@ struct SortView: View {
                         .multilineTextAlignment(.center).padding(32)
                         .frame(maxWidth: .infinity, minHeight: 320).panel(radius: 24)
                         adaptiveStack {
-                            option("New to me", "New", .sort(.new), "1")
-                            option("I know it a little", "Familiar", .sort(.familiar), "2")
+                            option("New to me", "Stays New", .sort(.new), "1")
+                            option("I know it a little", "Starts at Familiar", .sort(.familiar), "2")
                             option("I know it well", "Set aside", .aside, "3")
                         }
-                        Button("Undo the last card", systemImage: "arrow.uturn.backward", action: session.undo)
-                            .disabled(session.pending == nil).keyboardShortcut("z")
+                        HStack(spacing: compact ? 8 : 20) {
+                            Text("\(session.counts[.sort(.new), default: 0]) New")
+                            Text("\(session.counts[.sort(.familiar), default: 0]) Familiar")
+                            Text("\(session.counts[.aside, default: 0]) Set aside")
+                            Spacer(minLength: 0)
+                            Button(compact ? "Undo" : "Undo the last card", action: session.undo)
+                                .buttonStyle(ActionStyle()).keyboardShortcut("z")
+                                .disabled(session.pending == nil).opacity(session.pending == nil ? 0.5 : 1)
+                        }.font(compact ? .footnote : .body).monospacedDigit()
                     } else {
                         Button("Done") { step(nil) }.buttonStyle(ActionStyle(primary: true))
                     }
@@ -99,11 +110,14 @@ struct SortView: View {
 
     private func option(_ title: String, _ detail: String, _ kind: ProgressEvent.Kind, _ key: Character) -> some View {
         Button { step(kind) } label: {
-            VStack(spacing: 6) {
+            let layout = compact ? AnyLayout(HStackLayout()) : AnyLayout(VStackLayout(spacing: 6))
+            layout {
                 Text(title).font(.headline)
-                Text(compact ? detail : "\(session.counts[kind, default: 0]) \(detail) - key \(String(key))").foregroundStyle(Palette.textSecondary)
+                if compact { Spacer(minLength: 0) }
+                Text(compact ? detail : "\(detail) - key \(String(key))")
+                    .font(.subheadline).foregroundStyle(Palette.textSecondary)
             }
-            .frame(maxWidth: .infinity, minHeight: 70).panel()
+            .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: compact ? 58 : 70).panel()
         }.keyboardShortcut(KeyEquivalent(key), modifiers: [])
     }
 

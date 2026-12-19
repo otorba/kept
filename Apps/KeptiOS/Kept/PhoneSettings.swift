@@ -15,6 +15,7 @@ struct PhoneSettings: View {
                 Section("Review") {
                     Button(action: review) {
                         LabeledContent("Review settings", value: "\(library.settings.target)%")
+                            .contentShape(Rectangle())
                     }
                     LabeledContent("Reviews each day", value: "\(library.settings.reviews)")
                     LabeledContent("New cards each day", value: "\(library.settings.newCards)")

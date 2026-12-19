@@ -19,9 +19,11 @@ struct TestView: View {
             SessionHeader(title: title, mode: elapsed == nil ? "Test" : "Test result",
                           back: elapsed == nil ? "End test" : "Back to the set", finish: finish) {
                 if elapsed == nil {
+                    if compact { Text("Test").bold() }
                     Text("^[\(questions.count) questions](inflect: true)")
                     Button("Submit test") { elapsed = started.duration(to: .now) }.buttonStyle(ActionStyle(primary: true))
                 } else {
+                    if compact { Text("Test result").font(.headline) }
                     Button("New test", action: restart).buttonStyle(ActionStyle())
                 }
             }
@@ -57,14 +59,11 @@ struct TestView: View {
         let score = questions.count - missed.count
         return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 16) {
-                adaptiveStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text("\(score)").font(.system(size: 44, weight: .bold)).foregroundStyle(Palette.accentText)
-                    Text("of \(questions.count) correct").font(.title2)
+                    Text("of \(questions.count) correct").font(compact ? .headline : .title2)
                     Spacer()
-                    if !missed.isEmpty {
-                        Button("Study the ^[\(missed.count) missed cards](inflect: true)") { study(missed.map(\.card)) }
-                            .buttonStyle(ActionStyle(primary: true))
-                    }
+                    if !compact { studyMissed(missed) }
                 }
                 HStack {
                     ForEach(questions) { question in
@@ -74,8 +73,9 @@ struct TestView: View {
                 }
                 Text("\(elapsed.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated))). The test did not change the Review schedule.")
                     .foregroundStyle(Palette.textSecondary)
+                if compact { studyMissed(missed) }
             }
-            .padding(24).panel(radius: 18)
+            .padding(compact ? 20 : 24).panel(radius: 18)
             if !missed.isEmpty {
                 Text("Not correct  \(missed.count)").fontWeight(.semibold)
                 rows(correct: false)
@@ -85,6 +85,15 @@ struct TestView: View {
                     .foregroundStyle(Palette.accentText)
                 if expanded { rows(correct: true) }
             }
+        }
+    }
+
+    @ViewBuilder private func studyMissed(_ missed: [TestQuestion]) -> some View {
+        if !missed.isEmpty {
+            Button { study(missed.map(\.card)) } label: {
+                Text("Study the ^[\(missed.count) missed cards](inflect: true)")
+                    .frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
+            }.buttonStyle(ActionStyle(primary: true))
         }
     }
 
@@ -117,7 +126,8 @@ struct TestView: View {
                 TextField("Your answer", text: Binding(get: { answers[question.id] ?? "" }, set: { answers[question.id] = $0 }))
                     .textFieldStyle(.plain).padding(12).panel(radius: 9)
             } else {
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                let stacked = if case .choice = question.kind { compact } else { false }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: stacked ? 1 : 2), spacing: 10) {
                     ForEach(item.options, id: \.self) { option in
                         Button { answers[question.id] = option } label: {
                             let selected = answer == option

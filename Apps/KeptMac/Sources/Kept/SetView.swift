@@ -182,12 +182,20 @@ struct SetView: View {
             Text(card.front).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
             Text(card.back).frame(maxWidth: .infinity, alignment: .leading)
             if let mark {
-                if compact { Text("Set aside on").font(.caption) }
-                Text(mark.since, style: .date).frame(width: 95, alignment: .leading)
-                if compact { Text("One check on").font(.caption) }
-                Text(mark.returnsAt?.formatted(date: .abbreviated, time: .omitted) ?? "—")
-                    .frame(width: 95, alignment: .leading)
-                Button("Restore") { restore([card]) }.buttonStyle(ActionStyle()).frame(width: 76)
+                let check = mark.returnsAt?.formatted(date: .abbreviated, time: .omitted) ?? "—"
+                if compact {
+                    HStack {
+                        Text("One check on \(check)").font(.subheadline).foregroundStyle(Palette.textSecondary)
+                        Spacer(minLength: 0)
+                        Button { restore([card]) } label: {
+                            Text("Restore").frame(minWidth: 68)
+                        }.buttonStyle(ActionStyle()).fixedSize()
+                    }
+                } else {
+                    Text(mark.since.formatted(date: .abbreviated, time: .omitted)).frame(width: 95, alignment: .leading)
+                    Text(check).frame(width: 95, alignment: .leading)
+                    Button("Restore") { restore([card]) }.buttonStyle(ActionStyle()).frame(width: 76)
+                }
             } else {
                 HStack(spacing: 6) {
                     RoundedRectangle(cornerRadius: 2).fill(level.color).frame(width: 8, height: 8)

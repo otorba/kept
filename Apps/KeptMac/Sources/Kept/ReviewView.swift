@@ -33,25 +33,35 @@ struct ReviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Review").font(.headline)
+                Text("Review").font(compact ? .largeTitle.bold() : .headline)
                 Spacer()
                 Button("Review settings", systemImage: "gearshape", action: settings).buttonStyle(ActionStyle())
             }
             .header()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    adaptiveStack(spacing: 18) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("\(plan.cards.count)").font(.system(size: 54, weight: .bold)).foregroundStyle(Palette.accentText)
-                            Text(plan.cards.count == 1 ? "card ready today" : "cards ready today").font(.title2.bold())
-                            Text("Review takes cards from each set marked In Review.")
-                                .foregroundStyle(Palette.textSecondary)
+                    adaptiveStack(spacing: compact ? 12 : 18) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("\(plan.cards.count)").font(.system(size: 54, weight: .bold)).foregroundStyle(Palette.textPrimary)
+                                Text(plan.cards.count == 1 ? "card ready today" : "cards ready today")
+                                    .font(compact ? .headline : .title2.bold())
+                            }
+                            if compact {
+                                Text("From ^[\(plan.counts.count) sets](inflect: true)").foregroundStyle(Palette.textSecondary)
+                            } else {
+                                Text("Review takes cards from each set marked In Review.")
+                                    .foregroundStyle(Palette.textSecondary)
+                            }
                         }
-                        Spacer()
-                        Button("Start review", action: start).buttonStyle(ActionStyle(primary: true))
-                            .disabled(plan.cards.isEmpty).opacity(plan.cards.isEmpty ? 0.45 : 1)
+                        if !compact { Spacer() }
+                        Button(action: start) {
+                            Text("Start review").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : 36)
+                        }
+                        .buttonStyle(ActionStyle(primary: true))
+                        .disabled(plan.cards.isEmpty).opacity(plan.cards.isEmpty ? 0.45 : 1)
                     }
-                    .padding(24).panel(radius: 16)
+                    .padding(compact ? 20 : 24).panel(radius: 18)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 270 : 360), spacing: 18)], spacing: 18) {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Today from ^[\(plan.counts.count) sets](inflect: true)").fontWeight(.semibold)
@@ -60,12 +70,14 @@ struct ReviewView: View {
                                 if let count = plan.counts[entry.id] {
                                     VStack(spacing: 4) {
                                         HStack { Text(entry.set.title); Spacer(); Text("\(count)").bold() }
-                                        ProgressView(value: Double(count), total: Double(highest)).tint(Palette.warnStrong)
+                                        if !compact {
+                                            ProgressView(value: Double(count), total: Double(highest)).tint(Palette.warnStrong)
+                                        }
                                     }
                                 }
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading).padding(20).panel()
+                        .frame(maxWidth: .infinity, minHeight: compact ? nil : 160, alignment: .topLeading).padding(20).panel()
                         VStack(alignment: .leading, spacing: 18) {
                             Text("Next 7 days").fontWeight(.semibold)
                             HStack(alignment: .bottom, spacing: 10) {
@@ -74,9 +86,9 @@ struct ReviewView: View {
                                     VStack {
                                         Text("\(plan.forecast[i])").fontWeight(.medium)
                                         RoundedRectangle(cornerRadius: 5)
-                                            .fill(i == 0 ? Palette.accent : LevelPalette.familiar)
+                                            .fill(i == 0 ? Palette.accentText : Palette.accentSoftBorder)
                                             .frame(height: max(2, 82 * CGFloat(plan.forecast[i]) / CGFloat(largest)))
-                                        Text(i == 0 ? "Today" : plan.days[i].formatted(.dateTime.weekday(.abbreviated)))
+                                        Text(!compact && i == 0 ? "Today" : plan.days[i].formatted(.dateTime.weekday(.abbreviated)))
                                             .font(.caption).foregroundStyle(Palette.textSecondary)
                                     }
                                     .frame(maxWidth: .infinity)
@@ -125,13 +137,7 @@ struct SummaryView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Review complete").font(.system(size: 32, weight: .bold))
                 Text("^[\(summary.correct + summary.missed.count) cards](inflect: true) in \(duration.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))")
-                HStack {
-                    if !summary.missed.isEmpty {
-                        Button("Study the missed cards", action: study).buttonStyle(ActionStyle())
-                    }
-                    Spacer()
-                    Button("Done", action: done).buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
-                }
+                if !compact { actions }
                 HStack {
                     Text("\(summary.correct) correct at the first try")
                     Spacer()
@@ -156,6 +162,23 @@ struct SummaryView: View {
             }
             .frame(maxWidth: 760).padding(compact ? 16 : 40).frame(maxWidth: .infinity)
         }
+        .safeAreaInset(edge: .bottom) {
+            if compact { actions.padding(16).background(Palette.inset) }
+        }
         .background(Palette.inset.ignoresSafeArea())
+    }
+
+    private var actions: some View {
+        adaptiveStack {
+            if !summary.missed.isEmpty {
+                Button(action: study) {
+                    Text("Study the missed cards").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
+                }.buttonStyle(ActionStyle())
+            }
+            if !compact { Spacer() }
+            Button(action: done) {
+                Text("Done").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
+            }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+        }
     }
 }

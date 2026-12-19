@@ -5,10 +5,11 @@ import SwiftUI
 struct LibraryView: View {
     let library: Library
     let close: () -> Void
-    private enum Page { case library, review, settings, importing, vault }
+    private enum Page { case library, review, importing, vault }
     @State private var page = Page.library
     @State private var selection: Vault.Entry?
     @State private var editing = false
+    @State private var editingReview = false
     @State private var addCards = false
     private enum Session {
         case sort(SortSession), summary(ReviewSummary)
@@ -42,11 +43,12 @@ struct LibraryView: View {
                 session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed))
             }
         case nil:
+            let browsing = !editing && !editingReview && (page == .library || page == .review)
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 browser(library.reviewPlan(at: context.date))
             }
-            .task(id: !editing && (page == .library || page == .review)) {
-                guard !editing && (page == .library || page == .review) else { return }
+            .task(id: browsing) {
+                guard browsing else { return }
                 do {
                     while !Task.isCancelled {
                         if try await library.refresh(), let id = selection?.id {
@@ -90,7 +92,7 @@ struct LibraryView: View {
         return VStack(spacing: 0) {
             content(groups, plan: plan)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            if !editing && selection == nil && page != .importing && page != .settings {
+            if !editing && selection == nil && page != .importing && !editingReview {
                 HStack {
                     sidebarButton("Library", entry: nil)
                     sidebarButton("Review", entry: nil, page: .review)
@@ -103,7 +105,7 @@ struct LibraryView: View {
         .background(Palette.inset.ignoresSafeArea())
         #else
         return HStack(spacing: 0) {
-            sidebar(groups, plan: plan).disabled(editing || page == .settings || page == .importing)
+            sidebar(groups, plan: plan).disabled(editing || editingReview || page == .importing)
             Palette.border.frame(width: 1)
             content(groups, plan: plan)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -113,22 +115,22 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private func content(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
-        if page == .vault {
+        if editingReview {
+            ReviewSettingsView(library: library) { editingReview = false }
+        } else if page == .vault {
             #if os(macOS)
             VaultView(library: library, close: close)
             #else
-            PhoneSettings(library: library, review: { page = .settings }, showImport: { page = .importing }, close: close)
+            PhoneSettings(library: library, review: { editingReview = true }, showImport: { page = .importing }, close: close)
             #endif
         } else if page == .importing {
             ImportView(library: library) { entry, sort in
-                page = .library
+                page = compact && entry == nil ? .vault : .library
                 selection = entry
                 if sort, let entry { session = .sort(SortSession(library: library, entry: entry)) }
             }
         } else if page == .review {
-            ReviewView(library: library, plan: plan, settings: { page = .settings }, start: startReview)
-        } else if page == .settings {
-            ReviewSettingsView(library: library) { page = .review }
+            ReviewView(library: library, plan: plan, settings: { editingReview = true }, start: startReview)
         } else if editing {
             SetEditor(library: library, original: selection, addCards: addCards) { entry in
                 selection = entry

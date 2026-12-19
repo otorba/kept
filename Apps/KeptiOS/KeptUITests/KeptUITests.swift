@@ -4,9 +4,12 @@ import XCTest
 final class KeptUITests: XCTestCase {
     private let app = XCUIApplication()
 
-    private func launch(dark: Bool) {
-        continueAfterFailure = false
-        app.launchEnvironment["KEPT_UI_SET"] = """
+    private func launch(dark: Bool, single: Bool = false) {
+        app.launchEnvironment["KEPT_UI_SET"] = single ? """
+        {"format":"flashcards/1","title":"Phrasal verbs - work","kind":"vocabulary","cards":[
+            {"front":"ramp up","back":"increase"}
+        ]}
+        """ : """
         {"format":"flashcards/1","title":"Phrasal verbs - work","kind":"vocabulary","cards":[
             {"front":"ramp up","back":"to increase the level or speed of an activity"},
             {"front":"roll out","back":"to release a product or feature in steps"},
@@ -16,18 +19,40 @@ final class KeptUITests: XCTestCase {
             {"front":"follow up","back":"to take more action after an earlier contact"}
         ]}
         """
+        start(dark: dark)
+        XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    private func start(dark: Bool) {
+        continueAfterFailure = false
         #if os(macOS)
         app.launchEnvironment["KEPT_UI_APPEARANCE"] = dark ? "dark" : "light"
         #else
         app.launchArguments = ["-appearance", dark ? "2" : "1"]
         #endif
         app.launch()
-        XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    func testWelcome() {
+        for dark in [false, true] {
+            start(dark: dark)
+            XCTAssertTrue(button("Open a vault").waitForExistence(timeout: 5))
+            XCTAssertTrue(button("Create a new vault").isHittable)
+            capture("Welcome")
+            app.terminate()
+        }
     }
 
     private func button(_ title: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR title BEGINSWITH %@", title, title)).firstMatch
     }
+
+    #if os(iOS)
+    private var answerButtons: [XCUIElement] {
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@",
+            ".*(ramp up|roll out|sign off|phase out|push back|follow up).*")).allElementsBoundByIndex
+    }
+    #endif
 
     private func press(_ control: XCUIElement) {
         XCTAssertTrue(control.exists || control.waitForExistence(timeout: 4), app.debugDescription)
@@ -53,7 +78,6 @@ final class KeptUITests: XCTestCase {
     func testLibraryToSet() {
         for dark in [false, true] {
             launch(dark: dark)
-            continueAfterFailure = true
             capture("Library")
             XCTAssertLessThan(button("Open Review").frame.minY, button("Continue").frame.minY)
             #if os(iOS)
@@ -75,17 +99,174 @@ final class KeptUITests: XCTestCase {
             capture("Learn")
             #if os(iOS)
             XCTAssertTrue(app.staticTexts["1 of 6"].exists)
-            let choices = app.buttons.matching(NSPredicate(format: "label MATCHES %@",
-                ".*(ramp up|roll out|sign off|phase out|push back|follow up).*")).allElementsBoundByIndex
+            let choices = answerButtons
             XCTAssertEqual(choices.count, 4)
             for choice in choices {
                 XCTAssertGreaterThan(choice.frame.width, app.frame.width * 0.8)
                 XCTAssertTrue(choice.isHittable)
             }
             #endif
-            continueAfterFailure = false
             press(button("End session"))
             XCTAssertTrue(button("Flashcards").waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+
+    func testStudyControls() {
+        for dark in [false, true] {
+            launch(dark: dark)
+            press(button("Open Review"))
+            capture("Review")
+            #if os(iOS)
+            XCTAssertGreaterThan(button("Start review").frame.width, app.frame.width * 0.75)
+            #endif
+            press(button("Library"))
+            press(button("Continue"))
+            press(button("New to me"))
+            capture("Sort")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 New' OR value CONTAINS '1 New'")).firstMatch.exists)
+            press(button("Undo"))
+            press(button("Stop and continue later"))
+            press(button("Flashcards"))
+            capture("Flashcards")
+            #if os(iOS)
+            XCTAssertGreaterThanOrEqual(button("Show answer").frame.height, 54)
+            XCTAssertTrue(app.staticTexts["Tap the card to see the answer"].exists)
+            #endif
+            #if os(macOS)
+            app.typeKey(.space, modifierFlags: [])
+            #else
+            press(button("Show answer"))
+            #endif
+            let again = button("Again")
+            XCTAssertTrue(again.waitForExistence(timeout: 3), app.debugDescription)
+            capture("Grades")
+            XCTAssertEqual(again.frame.minY, button("Easy").frame.minY, accuracy: 1)
+            #if os(macOS)
+            app.typeKey("3", modifierFlags: [])
+            #else
+            press(button("Good"))
+            #endif
+            XCTAssertTrue(app.staticTexts["2 of 6"].waitForExistence(timeout: 3), app.debugDescription)
+            press(button("End session"))
+            press(button("Match"))
+            capture("Match")
+            #if os(iOS)
+            let tiles = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'to ' OR label IN %@",
+                ["ramp up", "roll out", "sign off", "phase out", "push back", "follow up"]))
+            XCTAssertEqual(tiles.count, 12)
+            XCTAssertTrue(tiles.allElementsBoundByIndex.allSatisfy { app.frame.contains($0.frame) })
+            #endif
+            let term = button("ramp up")
+            let definition = button("to increase")
+            press(term)
+            press(definition)
+            capture("Matched")
+            XCTAssertTrue(term.exists && !term.isEnabled)
+            XCTAssertTrue(definition.exists && !definition.isEnabled)
+            app.terminate()
+        }
+    }
+
+    func testEditorWriteAndTest() {
+        for dark in [false, true] {
+            launch(dark: dark)
+            press(button("Phrasal verbs"))
+            press(button("Edit set"))
+            capture("Editor")
+            #if os(iOS)
+            XCTAssertFalse(app.keyboards.firstMatch.exists)
+            #endif
+            press(button("Cancel"))
+            press(button("Write"))
+            capture("Write")
+            press(button("I do not know"))
+            capture("Feedback")
+            #if os(iOS)
+            XCTAssertEqual(button("Continue").frame.minY, button("I was right").frame.minY, accuracy: 1)
+            #endif
+            press(button("I was right"))
+            XCTAssertTrue(app.staticTexts["2 of 6"].waitForExistence(timeout: 3))
+            press(button("End session"))
+            press(button("Test"))
+            capture("Test")
+            #if os(iOS)
+            let options = answerButtons
+            XCTAssertGreaterThanOrEqual(options.count, 4)
+            for option in options.prefix(4) {
+                XCTAssertGreaterThan(option.frame.width, app.frame.width * 0.7)
+            }
+            #endif
+            press(button("Submit"))
+            capture("Result")
+            #if os(iOS)
+            XCTAssertTrue(app.staticTexts["Test result"].exists)
+            XCTAssertGreaterThan(button("Study the").frame.width, app.frame.width * 0.75)
+            #endif
+            press(button("New test"))
+            press(button("End test"))
+            XCTAssertTrue(button("Flashcards").waitForExistence(timeout: 3))
+            app.terminate()
+        }
+    }
+
+    func testReviewAndRestore() {
+        for dark in [false, true] {
+            launch(dark: dark, single: true)
+            press(button("Open Review"))
+            press(button("Review settings"))
+            capture("Review settings")
+            press(button("Cancel"))
+            press(button("Start review"))
+            press(button("I do not know"))
+            press(button("Continue"))
+            let field = app.textFields.firstMatch
+            press(field)
+            field.typeText("ramp up")
+            press(button("Check"))
+            press(button("Continue"))
+            XCTAssertTrue(app.staticTexts["Review complete"].waitForExistence(timeout: 4), app.debugDescription)
+            capture("Summary")
+            #if os(iOS)
+            XCTAssertGreaterThan(button("Done").frame.width, app.frame.width * 0.8)
+            XCTAssertGreaterThan(button("Done").frame.minY, button("Study the missed").frame.minY)
+            #endif
+            press(button("Done"))
+            press(button("Library"))
+            press(button("Phrasal verbs"))
+            press(button("Flashcards"))
+            press(button("Set aside"))
+            #if os(iOS)
+            press(button("Set aside 1"))
+            #else
+            press(app.radioButtons["Set aside 1"])
+            #endif
+            capture("Set aside")
+            #if os(iOS)
+            XCTAssertGreaterThanOrEqual(app.buttons["Restore"].frame.width, 88)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'One check on '")).firstMatch.exists)
+            #endif
+            press(button("Restore all"))
+            XCTAssertTrue(button("Flashcards").waitForExistence(timeout: 3))
+            press(button("Library"))
+            #if os(iOS)
+            press(button("Settings"))
+            capture("Settings")
+            press(button("Import JSON"))
+            #else
+            press(button("Vault"))
+            capture("Vault")
+            press(button("Import"))
+            #endif
+            XCTAssertTrue(button("Check").waitForExistence(timeout: 3))
+            capture("Import")
+            #if os(iOS)
+            press(button("Cancel"))
+            XCTAssertTrue(button("Import JSON").waitForExistence(timeout: 3))
+            press(button("Review settings"))
+            press(button("Cancel"))
+            XCTAssertTrue(button("Import JSON").waitForExistence(timeout: 3))
+            #endif
             app.terminate()
         }
     }

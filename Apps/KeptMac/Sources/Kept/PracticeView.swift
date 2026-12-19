@@ -11,12 +11,18 @@ struct SessionHeader<Actions: View>: View {
 
     var body: some View {
         HStack(spacing: 16) {
+            #if os(iOS)
+            Button(back, systemImage: "xmark", action: finish)
+                .labelStyle(.iconOnly).frame(width: 44, height: 44).panel(radius: 22)
+                .contentShape(Circle()).keyboardShortcut(.cancelAction)
+            #else
             Button(back, systemImage: "chevron.left", action: finish)
                 .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
             Spacer()
-            if !compact { Text(title).fontWeight(.semibold).lineLimit(1) }
-            if !compact { Text(mode).foregroundStyle(Palette.textSecondary) }
-            Spacer()
+            Text(title).fontWeight(.semibold).lineLimit(1)
+            Text(mode).foregroundStyle(Palette.textSecondary)
+            #endif
+            Spacer(minLength: 0)
             actions().lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.horizontal, compact ? 12 : 20).frame(height: 52).font(compact ? .footnote : .body)
@@ -129,9 +135,9 @@ struct PracticeView: View {
 
     private func feedback(_ card: Card, _ response: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
+            adaptiveStack(spacing: 8) {
                 if !session.correct {
-                    result("You answered", text: response.isEmpty ? "No answer" : response, right: false)
+                    result(session.mode == .write ? "You wrote" : "You answered", text: response.isEmpty ? "No answer" : response, right: false)
                 }
                 result(session.correct ? "Correct" : "Answer", text: card.front, right: true)
             }
@@ -139,11 +145,17 @@ struct PracticeView: View {
             adaptiveStack {
                 if !session.correct { Text("The card comes back later in this session.") }
                 else if !session.options.isEmpty && session.review == nil { Text("The card moves to Typing.") }
-                Spacer()
-                if session.mode == .write && !session.correct {
-                    Button("I was right") { advance(override: true) }.buttonStyle(ActionStyle())
+                if !compact { Spacer() }
+                HStack(spacing: 12) {
+                    if session.mode == .write && !session.correct {
+                        Button { advance(override: true) } label: {
+                            Text("I was right").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
+                        }.buttonStyle(ActionStyle())
+                    }
+                    Button { advance() } label: {
+                        Text("Continue").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
+                    }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
                 }
-                Button("Continue") { advance() }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
             }
         }
     }

@@ -10,9 +10,9 @@ struct FlashcardsView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(title: session.title, mode: "Flashcards", finish: finish) {
+                Text("\(session.position) of \(session.total)").monospacedDigit()
                 Button("Set aside", systemImage: "archivebox") { answer(nil) }
                     .buttonStyle(ActionStyle())
-                Text("\(session.position) of \(session.total)").monospacedDigit()
             }
             GeometryReader { geo in
                 Capsule().fill(Palette.accent)
@@ -22,24 +22,24 @@ struct FlashcardsView: View {
             if let card = session.current {
                 GeometryReader { geo in
                     ScrollView {
-                        VStack(spacing: 28) {
+                        VStack(spacing: compact ? 16 : 28) {
                             Button { session.flip() } label: {
                                 face(card)
                                     .multilineTextAlignment(.center)
                                     .padding(.vertical, 40).padding(.horizontal, compact ? 22 : 48)
-                                    .frame(maxWidth: .infinity, minHeight: 380)
+                                    .frame(maxWidth: .infinity, minHeight: compact ? max(300, geo.size.height - 164) : 380)
                                     .panel(radius: 24)
                                     .shadow(color: .black.opacity(0.06), radius: 16, y: 10)
                             }
                             .accessibilityHint("Flip card")
                             VStack(spacing: 12) {
                                 if let time = session.revealedAt {
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: compact ? 2 : 4), spacing: 10) {
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 10) {
                                         ForEach(Grade.allCases, id: \.self) { grade in
                                             gradeButton(grade, interval: session.interval(for: grade, card: card, at: time))
                                         }
                                     }
-                                    Text("How well did you remember it? The time shows when you see the card again.")
+                                    Text(compact ? "How well did you remember it?" : "How well did you remember it? The time shows when you see the card again.")
                                 } else {
                                     Button { session.flip() } label: {
                                         HStack(spacing: 10) {
@@ -50,18 +50,18 @@ struct FlashcardsView: View {
                                                 .background(.white.opacity(0.2), in: .rect(cornerRadius: 6))
                                             #endif
                                         }
-                                        .foregroundStyle(.white).frame(maxWidth: 320, minHeight: 48)
+                                        .foregroundStyle(.white).frame(maxWidth: compact ? .infinity : 320, minHeight: compact ? 54 : 48)
                                         .background(Palette.accent, in: .rect(cornerRadius: 12))
                                     }
                                     .keyboardShortcut(.space, modifiers: [])
-                                    Text("Say the answer in your head first.")
+                                    if !compact { Text("Say the answer in your head first.") }
                                 }
                             }
                             .foregroundStyle(Palette.textSecondary)
-                            .frame(height: compact ? 190 : 90, alignment: .top)
+                            .frame(minHeight: compact ? 104 : 90, alignment: compact ? .bottom : .top)
                         }
                         .frame(maxWidth: 680).padding(.horizontal, compact ? 16 : 0)
-                        .padding(.vertical, 28)
+                        .padding(.vertical, compact ? 16 : 28)
                         .frame(maxWidth: .infinity, minHeight: geo.size.height)
                     }
                     .id(card.id)
@@ -84,7 +84,7 @@ struct FlashcardsView: View {
             } else {
                 Text("Term").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.textSecondary)
                 Text(card.front).font(.system(size: 44, weight: .bold)).tracking(-0.9)
-                Text("What does it mean?").foregroundStyle(Palette.textSecondary)
+                Text(compact ? "Tap the card to see the answer" : "What does it mean?").foregroundStyle(Palette.textSecondary)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -102,8 +102,9 @@ struct FlashcardsView: View {
                 Text(String(describing: grade).capitalized)
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
                 Text(compact ? time : "\(time) - key \(key)").font(.system(size: 12))
+                    .lineLimit(1).minimumScaleFactor(0.75)
             }
-            .frame(maxWidth: .infinity, minHeight: 58).panel()
+            .frame(maxWidth: .infinity, minHeight: compact ? 64 : 58).panel(radius: compact ? 16 : 12)
         }
         .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])
     }

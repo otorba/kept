@@ -21,20 +21,20 @@ struct MatchView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(title: entry.set.title, mode: "Match", finish: finish) {
+                if compact { timer }
                 Text("\(round.matched.count) of ^[\(round.tiles.count / 2) pairs](inflect: true)")
             }
             ScrollView {
                 VStack(spacing: 22) {
-                    HStack {
-                        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                            Text(clock(round.milliseconds)).monospacedDigit().font(.system(size: 32, weight: .bold))
-                        }
-                        Spacer()
-                        if let best = library.bestTimes[entry.id] {
-                            Text("Your best time for this set \(clock(best))").foregroundStyle(Palette.textSecondary)
+                    if !compact {
+                        HStack {
+                            timer
+                            Spacer()
+                            bestTime
                         }
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 134 : 220), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 134 : 220), spacing: compact ? 10 : 14)],
+                              spacing: compact ? 10 : 14) {
                         ForEach(round.tiles) { tile in
                             let done = round.matched.contains(tile.card.id)
                             let active = round.selected?.id == tile.id
@@ -42,18 +42,28 @@ struct MatchView: View {
                                 round.pick(tile)
                                 if round.result != nil { save() }
                             } label: {
-                                Group {
-                                    if done { Image(systemName: "checkmark").foregroundStyle(Palette.accentText) }
-                                    else { Text(tile.text).font(.system(size: tile.front ? 20 : 15, weight: tile.front ? .bold : .medium)) }
+                                let shape = RoundedRectangle(cornerRadius: 18)
+                                VStack(spacing: 5) {
+                                    Text(tile.text)
+                                        .font(.system(size: tile.front ? (compact ? 17 : 20) : (compact ? 14 : 15),
+                                                      weight: tile.front ? .bold : .medium))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    if done { Image(systemName: "checkmark").font(.caption.bold()) }
                                 }
-                                .multilineTextAlignment(.center).padding(18)
-                                .frame(maxWidth: .infinity, minHeight: compact ? 100 : 140)
-                                .panel(radius: 18, border: active ? Palette.accent : Palette.border,
-                                       fill: active ? Palette.accentSoft : done ? Palette.inset : Palette.surface)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(done ? Palette.textSecondary : Palette.textPrimary)
+                                .padding(compact ? 8 : 18)
+                                .frame(maxWidth: .infinity, minHeight: compact ? 94 : 140)
+                                .background(active ? Palette.accentSoft : done ? Palette.inset : Palette.surface, in: shape)
+                                .overlay(shape.strokeBorder(active ? Palette.accent : done ? Palette.muted : Palette.border,
+                                                            style: StrokeStyle(lineWidth: active ? 2 : 1, dash: done ? [4, 3] : [])))
+                                .contentShape(shape)
                             }
+                            .accessibilityLabel(tile.text)
                             .disabled(done)
                         }
                     }
+                    if compact { bestTime }
                     HStack {
                         Text("Pair terms and definitions. A wrong pair adds 1 second.").foregroundStyle(Palette.textSecondary)
                         Spacer()
@@ -62,10 +72,22 @@ struct MatchView: View {
                             .buttonStyle(ActionStyle())
                     }
                 }
-                .frame(maxWidth: 1040).padding(24).frame(maxWidth: .infinity)
+                .frame(maxWidth: 1040).padding(compact ? 14 : 24).frame(maxWidth: .infinity)
             }
         }
         .background(Palette.inset.ignoresSafeArea()).disabled(saving).fileAlert($error)
+    }
+
+    private var timer: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+            Text(clock(round.milliseconds)).monospacedDigit().font(.system(size: compact ? 28 : 32, weight: .bold))
+        }
+    }
+
+    @ViewBuilder private var bestTime: some View {
+        if let best = library.bestTimes[entry.id] {
+            Text("Your best time for this set \(clock(best))").foregroundStyle(Palette.textSecondary)
+        }
     }
 
     private func save() {
