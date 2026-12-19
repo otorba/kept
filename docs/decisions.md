@@ -18,6 +18,8 @@
 | 2026-12-19 | Use fewer choices or pairs on small sets. Fall back to typing for one possible answer and disable actions when no cards qualify. | Make small sets usable. |
 | 2026-12-19 | Import basic text-only front/back Anki notes. Report skipped notes. | Defer cloze, media and other note layouts. |
 | 2026-12-19 | Introduce new words and adapt Learn and automatic Review to vocabulary level. Require typed recall for Good. | Choosing the right word can mask a later recall miss. Keep FSRS, general cards and explicit study formats unchanged. |
+| 2026-12-19 | Remember the open vault on each device. Choosing another vault clears the bookmark. | Mac and iPhone may reach the same folder through different providers and paths. |
+| 2026-12-19 | Save a snapshot before removing a set. Restore backups into a separate vault. | Preserve work done since the backup and avoid overwriting another device's progress log. |
 
 ## Open: ask the owner before building
 

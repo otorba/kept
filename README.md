@@ -23,6 +23,8 @@ open Apps/KeptMac/.build/Kept.app
 Open `Apps/KeptiOS/Kept.xcodeproj` in Xcode and run the Kept scheme. For a physical
 iPhone, select your signing team. To share a vault, choose a synced folder available in
 both Finder and Files. The folder provider handles file transfers between devices.
+After changing the shared Kept mark, run `make -C Apps/KeptMac iphone-icon` to
+regenerate the opaque 1024-pixel icon in the iPhone asset catalog.
 
 ## Vault and cards
 
@@ -31,14 +33,38 @@ Choose an empty folder to create a vault or select the folder containing an exis
 field adds a row, and **Done** saves the set. On Mac, click the vault name to
 show it in Finder, move the whole folder or open another vault. On iPhone, use **Settings**.
 
+Kept reopens the last vault on this device when you launch it. Choose **Open another vault**
+in **Vault** on Mac or **Settings** on iPhone to forget that folder and return to Welcome.
+If the folder is offline, Kept leaves it alone. Reconnect it or open a different vault.
+
 You can also put [flashcards/1 files](docs/format.md) in `sets/`. Kept checks for
 changes every four seconds while browsing sets, Library or Review. Refresh pauses
 while editing or studying. Kept fills in missing card IDs on disk and stops loading
 if two cards share an ID.
 
-Daily backup is on by default. While browsing a nonempty vault, Kept keeps the
-latest 14 daily copies of settings, sets and progress in `backups/`. These copies
-share the vault's storage and exclude media.
+## Delete a set or recover a backup
+
+Open a set, choose **Edit set**, then select the trash icon in the header. Check
+the set name before confirming **Delete**. This removes the set on all synced
+devices, including its Review membership and unfinished Sort. Study logs stay
+intact. Kept saves a copy of the vault before deletion, even when daily backups
+are off. The copy includes saved changes only.
+
+Open **Vault → Backups** on Mac or **Settings → Backups** on iPhone.
+Choose a daily copy or a **Before deletion** entry, then select **Restore copy**.
+Kept opens a separate vault named `Recovered <date> <suffix>` inside the original
+folder. It contains the settings, sets and progress from that snapshot. Newer
+changes stay in the original vault. To continue in the recovered copy on another
+device, choose **Open another vault** there and select the recovered folder.
+
+If Kept can access the folder but the vault fails to load, it offers available
+backups after the error. Select the original vault folder when opening it.
+Kept protects marked snapshots from direct editing.
+
+Daily backup is on by default and runs while browsing a nonempty vault. Kept retains
+up to 14 daily and 14 pre-deletion snapshots separately in `backups/`. They share
+the vault's storage and exclude media. Keep a separate copy to protect against
+losing the entire folder.
 
 ## Import and sort
 
@@ -106,8 +132,8 @@ swift test --package-path Apps/KeptMac
 
 The Kept scheme in `Apps/KeptiOS/Kept.xcodeproj` also builds the Mac sources for UI tests.
 Select My Mac or an iPhone simulator, then use Product → Test. The Mac test build has its
-own bundle identifier. Tests launch the debug app with a new temporary vault on each run
-except when checking the welcome screen. They never need your vault or a cloud account.
+own bundle identifier. Tests use temporary vaults and isolated bookmark keys, including
+across relaunches. They never need your vault or a cloud account.
 
 To run from the repository root, use a simulator name from `xcrun simctl list devices available`.
 
