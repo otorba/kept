@@ -35,12 +35,27 @@ show it in Finder, move the whole folder or open another vault. On iPhone, use *
 
 Kept reopens the last vault on this device when you launch it. Choose **Open another vault**
 in **Vault** on Mac or **Settings** on iPhone to forget that folder and return to Welcome.
-If the folder is offline, Kept leaves it alone. Reconnect it or open a different vault.
+If the remembered folder is unavailable, Kept retries every four seconds. You can
+choose another folder while it waits.
 
 You can also put [flashcards/1 files](docs/format.md) in `sets/`. Kept checks for
 changes every four seconds while browsing sets, Library or Review. Refresh pauses
 while editing or studying. Kept fills in missing card IDs on disk and stops loading
 if two cards share an ID.
+
+### Using a vault on two devices
+
+Keep the vault downloaded on both devices for offline study. Each device appends
+grades to its own file. Once the folder provider transfers both logs, Kept replays
+them in the same order on both devices. If the folder becomes unreadable while
+browsing, Kept keeps the last view and pauses changes until it reconnects. If a
+grade cannot be saved, retry the same answer when the folder is available.
+
+Kept checks for edits on disk before replacing sets or settings. If another edit
+has arrived, keep a copy of your draft text and reopen the editor to apply it to
+the latest version. Two offline devices cannot see each other's pending edits.
+Avoid editing the same set or settings on both until sync finishes. If iCloud
+reports conflicting versions, resolve them in the provider before continuing.
 
 ## Delete a set or recover a backup
 
@@ -119,7 +134,10 @@ See [scheduling](docs/scheduler.md) for grading and six-month checks.
 
 To enable reminders, use the app bundle and allow notifications. While browsing,
 Kept schedules reminders for days with work in the next seven days. It refreshes
-them after changes and on a new day.
+them after changes and on a new day. Disabling reminders or closing the vault
+cancels its pending requests. Failed backups and scheduling attempts retry
+independently while browsing. An incomplete daily backup is left in place for
+the folder provider to finish syncing.
 
 ## Tests
 
@@ -147,3 +165,14 @@ xcodebuild -project Apps/KeptiOS/Kept.xcodeproj -scheme Kept -configuration Debu
 XCTest drives the UI in light and dark mode. The test report contains named screenshots for
 comparison with the [original artboards](docs/design/README.md). Assertions check navigation,
 control positions, labels and interactions. Review the screenshots for colors and typography.
+
+To check real notification delivery separately, add both arguments below before
+`test` in either command. Use the development build with a disposable vault.
+Allow notifications on the Mac when prompted. On the simulator the test accepts
+the permission dialog. It waits for the next scheduled minute, checks foreground
+delivery, turns reminders off and checks that no Review requests remain.
+
+```sh
+'SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEBUG KEPT_NOTIFICATION_TESTS' \
+  -only-testing:KeptUITests/KeptUITests/testReminderDeliveryAndCancellation
+```
