@@ -5,13 +5,13 @@ import SwiftUI
 struct LibraryView: View {
     let library: Library
     let close: () -> Void
-    private enum Page { case library, review, settings }
+    private enum Page { case library, review, settings, importing }
     @State private var page = Page.library
     @State private var selection: Vault.Entry?
     @State private var editing = false
     @State private var addCards = false
     private enum Session {
-        case summary(ReviewSummary)
+        case sort(SortSession), summary(ReviewSummary)
         case cards(Flashcards), practice(Practice), match(Vault.Entry), test(Vault.Entry)
     }
     @State private var session: Session?
@@ -19,6 +19,7 @@ struct LibraryView: View {
 
     var body: some View {
         switch session {
+        case .sort(let sort): SortView(session: sort) { session = nil }
         case .summary(let report):
             SummaryView(summary: report, after: library.reviewPlan().stats, done: { session = nil }) {
                 session = .cards(Flashcards(library: library, title: "Review", cards: report.missed))
@@ -61,10 +62,16 @@ struct LibraryView: View {
     private func browser(_ plan: ReviewPlan) -> some View {
         let groups = Dictionary(grouping: library.entries, by: \.set.kind)
         return HStack(spacing: 0) {
-            sidebar(groups, plan: plan).disabled(editing || page == .settings)
+            sidebar(groups, plan: plan).disabled(editing || page == .settings || page == .importing)
             Palette.border.frame(width: 1)
             Group {
-                if page == .review {
+                if page == .importing {
+                    ImportView(library: library) { entry, sort in
+                        page = .library
+                        selection = entry
+                        if sort, let entry { session = .sort(SortSession(library: library, entry: entry)) }
+                    }
+                } else if page == .review {
                     ReviewView(library: library, plan: plan, settings: { page = .settings }, start: startReview)
                 } else if page == .settings {
                     ReviewSettingsView(library: library) { page = .review }
@@ -176,12 +183,34 @@ struct LibraryView: View {
                 }
                 .foregroundStyle(Palette.textSecondary)
                 .padding(.horizontal, 10).frame(width: 260, height: 32).panel(radius: 8)
+                Button("Import", systemImage: "square.and.arrow.down") { page = .importing }
+                    .buttonStyle(ActionStyle())
                 Button("New set", systemImage: "plus") { editing = true }
                     .buttonStyle(ActionStyle(primary: true)).keyboardShortcut("n")
             }
             .header()
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
+                    ForEach(library.entries) { entry in
+                        if library.settings.sorting.contains(entry.id) && query.isEmpty {
+                            let sorted = entry.set.cards.count { library.progress.placements[$0.id] != nil }
+                            if sorted < entry.set.cards.count {
+                                HStack(spacing: 16) {
+                                    Image(systemName: "archivebox").font(.title2).foregroundStyle(Palette.accentText)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Continue to sort \(entry.set.title)").font(.headline)
+                                        Text("\(sorted) of \(entry.set.cards.count) imported cards are sorted.")
+                                            .foregroundStyle(Palette.textSecondary)
+                                    }
+                                    Spacer()
+                                    Button("Continue") {
+                                        selection = entry
+                                        session = .sort(SortSession(library: library, entry: entry))
+                                    }.buttonStyle(ActionStyle())
+                                }.padding(18).panel(radius: 14)
+                            }
+                        }
+                    }
                     if !plan.cards.isEmpty && query.isEmpty {
                         HStack(spacing: 16) {
                             Image(systemName: "clock").font(.title2).foregroundStyle(Palette.warnText)

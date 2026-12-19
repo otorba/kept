@@ -118,9 +118,7 @@ struct SetView: View {
         Task {
             defer { saving = false }
             do {
-                var next = library.settings
-                next.include(entry.id, enabled)
-                try await library.update(next)
+                try await library.configure(entry, include: enabled)
             } catch { self.error = error.localizedDescription }
         }
     }

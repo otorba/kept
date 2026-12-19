@@ -7,6 +7,8 @@ struct SetEditor: View {
     let original: Vault.Entry?
     let addCards: Bool
     let finish: (Vault.Entry?) -> Void
+    @State private var include: Bool
+    @State private var saved: Vault.Entry?
     @State private var draft: CardSet
     @State private var saving = false
     @State private var error: String?
@@ -19,6 +21,7 @@ struct SetEditor: View {
     init(library: Library, original: Vault.Entry?, addCards: Bool, finish: @escaping (Vault.Entry?) -> Void) {
         self.library = library
         self.original = original
+        _include = State(initialValue: original.map { library.settings.included.contains($0.id) } ?? false)
         self.addCards = addCards
         self.finish = finish
         var set = original?.set ?? CardSet(title: "", kind: .vocabulary, cards: [])
@@ -32,7 +35,7 @@ struct SetEditor: View {
                 Text("Library   /").foregroundStyle(Palette.textSecondary)
                 Text(original == nil ? "New set" : "Edit set").fontWeight(.semibold)
                 Spacer()
-                Button("Cancel") { finish(original) }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { finish(saved ?? original) }.keyboardShortcut(.cancelAction)
                 Button("Done", action: save).buttonStyle(ActionStyle(primary: true)).keyboardShortcut("s")
             }
             .header()
@@ -57,7 +60,17 @@ struct SetEditor: View {
                                 .labelsHidden().pickerStyle(.segmented).controlSize(.large).frame(width: 210, height: 44)
                             }
                         }
-                        Text("Cards").fontWeight(.semibold)
+                        HStack {
+                            Text("Cards").fontWeight(.semibold)
+                            Spacer()
+                            Toggle("Include in Review", isOn: $include)
+                            Button("Paste many cards") {
+                                do {
+                                    let rows = try CardImport.delimited(NSPasteboard.general.string(forType: .string) ?? "")
+                                    draft.cards.insert(contentsOf: rows, at: draft.cards.count - 1)
+                                } catch { self.error = error.localizedDescription }
+                            }.buttonStyle(ActionStyle())
+                        }
                         LazyVStack(spacing: 0) {
                             HStack(spacing: 12) {
                                 Color.clear.frame(width: 36, height: 1)
@@ -138,7 +151,10 @@ struct SetEditor: View {
         Task {
             defer { saving = false }
             do {
-                finish(try await library.save(set, replacing: original))
+                let entry = try await library.save(set, replacing: saved ?? original)
+                saved = entry
+                try await library.configure(entry, include: include)
+                finish(entry)
             } catch SetFileError.emptyTitle {
                 error = "Enter a set name."
                 focus = .title

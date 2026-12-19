@@ -175,4 +175,29 @@ import Testing
         #expect(phone.schedules[cards[1].id]?.level == .learning)
         #expect(phone.reviewPlan().cards.isEmpty)
     }
+
+    @Test func sortCanUndoAndResumeOnAnotherDevice() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("a,one\nb,two\nc,three")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        try await library.configure(entry, include: true, sort: true)
+        let session = SortSession(library: library, entry: entry)
+        try await session.step(.aside)
+        session.undo()
+        #expect(session.current == cards[0])
+        try await session.step(.sort(.new))
+        #expect(try library.vault.readProgress().isEmpty)
+        try await session.step(.sort(.familiar))
+        #expect(try library.vault.readProgress().count == 1)
+        try await session.step(nil)
+        let other = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
+        let resumed = SortSession(library: other, entry: entry)
+        #expect(other.settings.sorting.contains(entry.id))
+        #expect(resumed.current == cards[2])
+        try await resumed.step(.aside)
+        #expect(resumed.current == nil)
+        #expect(other.settings.sorting.isEmpty)
+        #expect(other.stats(for: entry, at: .now).counts == [.new: 1, .familiar: 1])
+        #expect(try other.vault.readProgress().count == 3)
+    }
 }

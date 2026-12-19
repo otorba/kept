@@ -60,9 +60,17 @@ final class Library {
         return await Library(vault: vault, entries: entries, settings: settings, progress: progress)
     }
 
+    func configure(_ entry: Vault.Entry, include: Bool, sort: Bool = false) async throws {
+        var next = settings
+        next.include(entry.id, include)
+        if sort { next.sorting.insert(entry.id) }
+        try await update(next)
+    }
+
     func update(_ next: ReviewSettings) async throws {
         let vault = vault
         let previous = settings
+        guard next != previous else { return }
         let rebuilt = try await Task.detached {
             let progress = next.target == previous.target ? nil :
                 try StudyProgress(events: vault.readProgress(), scheduler: next.scheduler)
