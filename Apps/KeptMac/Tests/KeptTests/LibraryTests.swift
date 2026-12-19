@@ -67,6 +67,21 @@ import UserNotifications
         #expect(pending.isEmpty)
     }
 
+    @Test func grantingPermissionLaterRestoresRemindersWithoutEditingTheVault() async throws {
+        let library = try await reminderLibrary()
+        let now = Calendar.current.startOfDay(for: .now)
+        var allowed = false
+        var added = 0
+        library.reminders = Reminders(authorized: { allowed }, remove: { _ in }, add: { _ in added += 1 })
+        try await library.maintain(at: now)
+        #expect(added == 0)
+        allowed = true
+        try await library.maintain(at: now + 60)
+        #expect(added == 7)
+        try await library.maintain(at: now + 120)
+        #expect(added == 7)
+    }
+
     @Test func closingDuringAuthorizationCannotLeaveRemindersBehind() async throws {
         let library = try await reminderLibrary()
         let suite = "app.kept.tests.\(UUID().uuidString)"

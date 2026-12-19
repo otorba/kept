@@ -46,13 +46,18 @@ import UserNotifications
 
     /// Plan only days with work in the current snapshot. Recheck after changes and on a new day.
     func schedule(settings: ReviewSettings, entries: [Vault.Entry], progress: StudyProgress,
-                  now: Date, calendar: Calendar = .current, isCurrent: () -> Bool) async throws {
+                  now: Date, calendar: Calendar = .current, isCurrent: () -> Bool) async throws -> Bool {
+        guard settings.reminder else {
+            cancel()
+            return true
+        }
+        guard await authorized(), isCurrent() else { return false }
+        try Task.checkCancellation()
         cancel()
-        guard settings.reminder, await authorized() else { return }
         let hour = settings.minuteOfDay / 60
         let minute = settings.minuteOfDay % 60
         for day in Self.ids.indices {
-            guard isCurrent() else { return }
+            guard isCurrent() else { return false }
             try Task.checkCancellation()
             guard let date = calendar.date(byAdding: .day, value: day, to: now),
                   let time = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: date), time > now,
@@ -65,5 +70,6 @@ import UserNotifications
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             try await add(UNNotificationRequest(identifier: Self.ids[day], content: content, trigger: trigger))
         }
+        return true
     }
 }

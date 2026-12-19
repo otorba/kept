@@ -152,10 +152,10 @@ final class Library {
         try Task.checkCancellation()
         if reminderDay != today, let reminders {
             let version = revision
-            try await reminders.schedule(settings: settings, entries: entries, progress: progress, now: now) {
+            let scheduled = try await reminders.schedule(settings: settings, entries: entries, progress: progress, now: now) {
                 self.revision == version
             }
-            if version == revision { reminderDay = today }
+            if scheduled && version == revision { reminderDay = today }
         }
         if let backupError { throw backupError }
     }
