@@ -1,7 +1,7 @@
 # Scheduler
 
 The algorithm is FSRS-6. The owner approved this mapping on 2026-12-05. Built so far: review events, FSRS,
-replay and levels (`KeptCore/FSRS.swift`). Sort, restore, the set-aside check and the queue come with their
+replay, levels and restore. Sort, the set-aside check and the queue come with their
 screens.
 
 ## 1. The log stores answers, not state

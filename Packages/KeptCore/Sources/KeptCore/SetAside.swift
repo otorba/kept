@@ -1,29 +1,45 @@
 import Foundation
 
-/// Which cards are set aside at a given time. See "Set aside" in docs/format.md.
-public enum SetAside {
+/// A card's first mark starts a six-month period. A mark after the check lasts until restored.
+public struct SetAside: Sendable {
     public static let returnAfterMonths = 6
 
-    /// - Parameters:
-    ///   - events: the merged log, in merge order.
-    ///   - bringsBack: the setting "bring back set-aside cards after 6 months".
-    public static func cards(in events: [LoggedEvent], at now: Date, bringsBack: Bool) -> Set<CardID> {
-        // Per card: the return time of its first aside, and whether it was set aside again at or after it.
-        var state: [CardID: (returnsAt: Date, setAsideAgain: Bool)] = [:]
-        for logged in events where logged.event.kind == .aside {
-            let event = logged.event
-            if let current = state[event.card] {
-                if event.at >= current.returnsAt { state[event.card]?.setAsideAgain = true }
-            } else {
-                state[event.card] = (returnDate(after: event.at), false)
-            }
-        }
+    public struct Mark: Sendable {
+        public let since: Date
+        public let returnsAt: Date?
+    }
 
-        var aside = Set<CardID>()
-        for (card, entry) in state where !bringsBack || now < entry.returnsAt || entry.setAsideAgain {
-            aside.insert(card)
+    private var marks: [CardID: Mark] = [:]
+
+    public init(events: [LoggedEvent]) {
+        for logged in events { apply(logged.event) }
+    }
+
+    public mutating func apply(_ event: ProgressEvent) {
+        switch event.kind {
+        case .aside:
+            if let previous = marks[event.card] {
+                guard let check = previous.returnsAt, event.at >= check else { return }
+                marks[event.card] = Mark(since: event.at, returnsAt: nil)
+            } else {
+                marks[event.card] = Mark(since: event.at, returnsAt: Self.returnDate(after: event.at))
+            }
+        case .restore:
+            marks.removeValue(forKey: event.card)
+        case .review:
+            break
         }
-        return aside
+    }
+
+    public func mark(for card: CardID, at now: Date, bringsBack: Bool) -> Mark? {
+        guard let mark = marks[card] else { return nil }
+        if bringsBack, let check = mark.returnsAt, now >= check { return nil }
+        return mark
+    }
+
+    public static func cards(in events: [LoggedEvent], at now: Date, bringsBack: Bool) -> Set<CardID> {
+        let index = SetAside(events: events)
+        return Set(index.marks.keys.lazy.filter { index.mark(for: $0, at: now, bringsBack: bringsBack) != nil })
     }
 
     static func returnDate(after date: Date) -> Date {

@@ -4,6 +4,7 @@ import Foundation
 public struct ProgressEvent: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         case aside
+        case restore
         case review(Grade)
     }
 
@@ -44,6 +45,7 @@ public enum ProgressLog {
     public static func line(for event: ProgressEvent) -> Data {
         // Card ids hold only characters that need no JSON escaping.
         let fields = switch event.kind {
+        case .restore: #""type":"restore""#
         case .aside: #""type":"aside""#
         case .review(let grade): #""type":"review","grade":\#(grade.rawValue)"#
         }
@@ -77,6 +79,7 @@ private struct RawEvent: Decodable {
 
     var kind: ProgressEvent.Kind? {
         switch type {
+        case "restore": .restore
         case "aside": .aside
         case "review": grade.flatMap(Grade.init(rawValue:)).map(ProgressEvent.Kind.review)
         default: nil

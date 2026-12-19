@@ -1,11 +1,11 @@
 import Foundation
 
 /// The user's answer to a card. See docs/scheduler.md.
-public enum Grade: Int, Hashable, Sendable {
+public enum Grade: Int, Hashable, Sendable, CaseIterable {
     case again = 1, hard, good, easy
 }
 
-public enum Level: Hashable, Sendable {
+public enum Level: Hashable, Sendable, CaseIterable {
     case new, learning, familiar, mastered
 }
 
@@ -64,10 +64,14 @@ public struct FSRS: Sendable {
         for logged in events {
             guard case .review(let grade) = logged.event.kind else { continue }
             let event = logged.event
-            schedules[event.card] = review(schedules[event.card], grade: grade, at: event.at,
-                                           fuzz: Self.unitRandom(card: event.card, at: event.at))
+            schedules[event.card] = schedule(for: event.card, from: schedules[event.card], grade: grade, at: event.at)
         }
         return schedules
+    }
+
+    /// The same calculation drives the answer buttons, live grades and log replay.
+    public func schedule(for card: CardID, from previous: CardSchedule?, grade: Grade, at time: Date) -> CardSchedule {
+        review(previous, grade: grade, at: time, fuzz: Self.unitRandom(card: card, at: time))
     }
 
     /// - Parameter fuzz: a number in [0, 1) that picks the interval inside the fuzz range.

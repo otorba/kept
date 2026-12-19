@@ -82,6 +82,7 @@ Event types defined so far:
 | `type` | Meaning |
 |---|---|
 | `aside` | the user set the card aside |
+| `restore` | the user brought a set-aside card back with its previous schedule |
 | `review` | the user answered the card; `grade` is 1 Again, 2 Hard, 3 Good, 4 Easy |
 
 ```
@@ -89,7 +90,7 @@ Event types defined so far:
 ```
 
 A `review` line without a `grade` from 1 to 4 is skipped. How reviews become a schedule is in
-`scheduler.md`. Sort and restore events will be added with their screens.
+`scheduler.md`. Sort events will be added with their screens.
 
 ### Reading and merging
 
@@ -114,3 +115,6 @@ It comes back one time, 6 calendar months after its first `aside` event, when th
 "bring back set-aside cards after 6 months" is on (default on). An `aside` event at or after that return
 time sets the card aside again, and that time it does not come back. `aside` events between the first one
 and its return time change nothing.
+
+A `restore` line ends the current set-aside period. The next `aside` starts a new period.
+Neither action changes the card's FSRS schedule.
