@@ -366,6 +366,20 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(list.filter { !$0.beforeDeletion }.count == 1)
     }
 
+    @Test func incompleteDailyFolderIsNeverReportedAsASuccessfulBackup() throws {
+        let vault = try makeVault()
+        let today = date("2026-03-15T12:00:00.000Z")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let partial = vault.backupsFolder.appending(path: "kept-2026-03-15")
+        try FileManager.default.createDirectory(at: partial, withIntermediateDirectories: false)
+        #expect(throws: CocoaError.self) { try vault.backUp(at: today, calendar: calendar) }
+        #expect(try Vault.backups(in: vault.root).isEmpty)
+        try FileManager.default.moveItem(at: partial, to: partial.appendingPathExtension("offline"))
+        try vault.backUp(at: today, calendar: calendar)
+        #expect(try Vault.backups(in: vault.root).count == 1)
+    }
+
     @Test func backupRotatesOnlyCompletedSnapshots() throws {
         let vault = try makeVault()
         let other = vault.backupsFolder.appending(path: "kept-2020-01-01")

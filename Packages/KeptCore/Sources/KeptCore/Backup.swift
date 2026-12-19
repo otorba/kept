@@ -77,7 +77,10 @@ extension Vault {
             name += String(format: "-%02d%02d%02d-", date.hour!, date.minute!, date.second!) + UUID().uuidString
         }
         let destination = backupsFolder.appending(path: name, directoryHint: .isDirectory)
-        if !beforeDeletion, manager.fileExists(atPath: destination.path(percentEncoded: false)) { return destination }
+        if !beforeDeletion, manager.fileExists(atPath: destination.path(percentEncoded: false)) {
+            guard Backup(url: destination).complete else { throw CocoaError(.fileReadCorruptFile) }
+            return destination
+        }
         try validateHeader()
         if !manager.fileExists(atPath: backupsFolder.path(percentEncoded: false)) {
             try manager.createDirectory(at: backupsFolder, withIntermediateDirectories: false)
