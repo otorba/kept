@@ -110,7 +110,7 @@ public struct StudyProgress: Sendable {
         var plan = ReviewPlan(days: Array(days.prefix(7)))
         var reviews = settings.reviews
         var fresh = settings.newCards
-        var candidates: [(card: Card, set: String, isNew: Bool)] = []
+        var candidates: [(card: Card, set: String, isNew: Bool, counted: Bool)] = []
         for entry in entries where settings.included.contains(entry.id) {
             for card in entry.set.cards {
                 let id = card.id
@@ -118,7 +118,7 @@ public struct StudyProgress: Sendable {
                 let schedule = schedules[id]
                 plan.levels[schedule?.level ?? .new, default: 0] += 1
                 if aside.needsCheck(id, at: now) {
-                    candidates.append((card, entry.id, false))
+                    candidates.append((card, entry.id, isNew: false, counted: false))
                 } else if let schedule {
                     let seenToday = reviewed.contains(id) && schedule.lastReview >= today
                     if seenToday {
@@ -129,11 +129,11 @@ public struct StudyProgress: Sendable {
                         if let day = (1...6).first(where: { schedule.due < days[$0 + 1] }) {
                             plan.forecast[day] += 1
                         }
-                    } else if !seenToday {
-                        candidates.append((card, entry.id, false))
+                    } else if schedule.level == .learning ? schedule.due <= now : !seenToday {
+                        candidates.append((card, entry.id, isNew: false, counted: seenToday))
                     }
                 } else {
-                    candidates.append((card, entry.id, true))
+                    candidates.append((card, entry.id, isNew: true, counted: false))
                 }
             }
         }
@@ -142,7 +142,7 @@ public struct StudyProgress: Sendable {
             if item.isNew {
                 guard fresh > 0 else { continue }
                 fresh -= 1
-            } else {
+            } else if !item.counted {
                 guard reviews > 0 else { continue }
                 reviews -= 1
             }

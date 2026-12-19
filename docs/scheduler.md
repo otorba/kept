@@ -1,8 +1,6 @@
 # Scheduler
 
-The algorithm is FSRS-6. The owner approved this mapping on 2026-12-05. Built so far: review events, FSRS,
-replay, levels and restore. Sort, the set-aside check and the queue come with their
-screens.
+The algorithm is FSRS-6. The owner approved this mapping on 2026-12-05.
 
 ## 1. The log stores answers, not state
 
@@ -34,7 +32,7 @@ the fuzz is seeded from the card id and the event's `at`.
 | Flashcards | the grade the user taps |
 | Learn | the first answer to each card in a session: correct = Good, wrong = Again. Later rounds of the same card in that session move it through Choice and Typing only. |
 | Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. "I was right" turns Again into Good before it is written. |
-| Match, Test | none. A Test does not change the schedule (CLAUDE.md); Match has no per-card answer. |
+| Match, Test | none. A Test does not change the schedule (AGENTS.md). Match has no per-card answer. |
 
 ## 4. Levels
 
@@ -67,7 +65,9 @@ during a sort, the one held answer is lost.
 
 ## 7. Review queue
 
-- Due cards: in review or relearning, due before the next 04:00. At most "Reviews each day" (default 40).
+- Due cards: in review, due before the next 04:00. At most "Reviews each day" (default 40).
+- Learning and relearning steps appear at their exact due time. Repeating a card on the same study day
+  uses no additional daily slot.
 - New cards: at most "New cards each day" (default 10), from sets in Review, in set file order.
 - Order "Sets are mixed" shuffles the queue with a seed from the date; "Set by set" keeps the sets apart.
 
@@ -79,5 +79,5 @@ Match writes one line when a round is complete, with the set file name instead o
 {"at":"2026-12-05T09:14:03.120Z","set":"phrasal-verbs-work","type":"match","ms":24000}
 ```
 
-"Your best time for this set" is the smallest `ms` for the set in the merged log. Renaming the set file loses
-its best time; nothing else depends on it. Built with the Match screen.
+"Your best time for this set" is the smallest `ms` for the set in the merged log. Renaming the set file changes
+the key for its best time, Review membership and unfinished Sort.

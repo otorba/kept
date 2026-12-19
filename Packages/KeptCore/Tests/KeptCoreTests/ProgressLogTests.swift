@@ -218,6 +218,39 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(late.days[0] == start)
     }
 
+    @Test func shortStepsReturnWhenDueWithoutUsingMoreDailySlots() throws {
+        let vault = try makeVault()
+        let cards = (0..<3).map { Card(id: card("v\($0)"), front: "word", back: "definition") }
+        let entry = try vault.save(CardSet(title: "Words", kind: .general, cards: cards), replacing: nil)
+        var settings = ReviewSettings()
+        settings.included.insert(entry.id)
+        settings.newCards = 1
+        settings.reviews = 1
+        settings.mixed = false
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let start = date("2026-12-19T12:00:00.000Z")
+        var progress = StudyProgress(events: [], scheduler: settings.scheduler)
+        func queue(_ date: Date) -> [Card] {
+            progress.plan(entries: [entry], settings: settings, at: date, calendar: calendar).cards
+        }
+
+        progress.apply(.init(at: start - 30 * 86400, card: cards[1].id, kind: .review(.easy)), scheduler: settings.scheduler)
+        progress.apply(.init(at: start, card: cards[0].id, kind: .review(.good)), scheduler: settings.scheduler)
+        progress.apply(.init(at: start, card: cards[1].id, kind: .review(.again)), scheduler: settings.scheduler)
+        #expect(queue(start + 599).isEmpty)
+        #expect(queue(start + 600) == [cards[0], cards[1]])
+        for c in cards.prefix(2) {
+            progress.apply(.init(at: start + 600, card: c.id, kind: .review(.good)), scheduler: settings.scheduler)
+        }
+        #expect(queue(start + 601).isEmpty)
+
+        let beforeReset = date("2026-12-20T03:59:30.000Z")
+        progress.apply(.init(at: beforeReset, card: cards[2].id, kind: .review(.again)), scheduler: settings.scheduler)
+        #expect(queue(beforeReset + 30).isEmpty)
+        #expect(queue(beforeReset + 60) == [cards[2]])
+    }
+
     @Test func backupRotatesOnlyCompletedSnapshots() throws {
         let vault = try makeVault()
         let other = vault.backupsFolder.appending(path: "kept-2020-01-01")
