@@ -62,11 +62,22 @@ public struct FSRS: Sendable {
     public func schedules(in events: [LoggedEvent]) -> [CardID: CardSchedule] {
         var schedules: [CardID: CardSchedule] = [:]
         for logged in events {
-            guard case .review(let grade) = logged.event.kind else { continue }
-            let event = logged.event
-            schedules[event.card] = schedule(for: event.card, from: schedules[event.card], grade: grade, at: event.at)
+            apply(logged.event, to: &schedules)
         }
         return schedules
+    }
+
+    public func apply(_ event: ProgressEvent, to schedules: inout [CardID: CardSchedule]) {
+        guard case let .card(at, id, kind) = event else { return }
+        switch kind {
+        case .review(let grade):
+            schedules[id] = schedule(for: id, from: schedules[id], grade: grade, at: at)
+        case .sort(.familiar) where schedules[id] == nil:
+            let card = schedule(for: id, from: nil, grade: .good, at: at)
+            schedules[id] = graduate(card, at: at, fuzz: Self.unitRandom(card: id, at: at))
+        default:
+            break
+        }
     }
 
     /// The same calculation drives the answer buttons, live grades and log replay.
@@ -114,7 +125,7 @@ public struct FSRS: Sendable {
                 card.phase = .relearning(step: 0)
                 card.due = now + Self.relearningSteps[0]
             } else {
-                card.due = now + Double(intervalDays(card.stability, fuzz: fuzz)) * Self.day
+                return graduate(card, at: now, fuzz: fuzz)
             }
             return card
         case .learning(let current):
@@ -130,9 +141,7 @@ public struct FSRS: Sendable {
         case .easy: nil
         }
         guard let nextStep else {
-            card.phase = .review
-            card.due = now + Double(intervalDays(card.stability, fuzz: fuzz)) * Self.day
-            return card
+            return graduate(card, at: now, fuzz: fuzz)
         }
 
         card.phase = if case .learning = card.phase { .learning(step: nextStep) } else { .relearning(step: nextStep) }
@@ -142,6 +151,13 @@ public struct FSRS: Sendable {
         default: steps[nextStep]
         }
         card.due = now + wait
+        return card
+    }
+
+    private func graduate(_ schedule: CardSchedule, at now: Date, fuzz: Double) -> CardSchedule {
+        var card = schedule
+        card.phase = .review
+        card.due = now + Double(intervalDays(card.stability, fuzz: fuzz)) * Self.day
         return card
     }
 

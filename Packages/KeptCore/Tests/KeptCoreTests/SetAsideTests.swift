@@ -47,21 +47,21 @@ import Testing
     @Test func restoreOnAnotherDevicePreservesScheduleAndResetsReturn() throws {
         let start = date("2026-01-01T10:00:00.000Z")
         let answer = ProgressEvent(at: start, card: card("x"), kind: .review(.easy))
-        let mark = ProgressEvent(at: start + 1, card: answer.card, kind: .aside)
-        let restore = ProgressEvent(at: start + 2, card: answer.card, kind: .restore)
+        let mark = ProgressEvent(at: start + 1, card: card("x"), kind: .aside)
+        let restore = ProgressEvent(at: start + 2, card: card("x"), kind: .restore)
         let events = ProgressLog.merge([
             device("mac"): [answer, mark],
             device("phone"): ProgressLog.parse(ProgressLog.line(for: restore)),
         ])
         var index = SetAside(events: events)
-        #expect(index.mark(for: answer.card, at: restore.at, bringsBack: true) == nil)
+        #expect(index.mark(for: card("x"), at: restore.at, bringsBack: true) == nil)
         let fsrs = FSRS(desiredRetention: 0.9)
-        let preview = fsrs.schedule(for: answer.card, from: nil, grade: .easy, at: start)
-        #expect(fsrs.schedules(in: events)[answer.card] == preview)
+        let preview = fsrs.schedule(for: card("x"), from: nil, grade: .easy, at: start)
+        #expect(fsrs.schedules(in: events)[card("x")] == preview)
 
         let later = date("2026-03-01T10:00:00.000Z")
-        index.apply(ProgressEvent(at: later, card: answer.card, kind: .aside))
-        let next = try #require(index.mark(for: answer.card, at: later, bringsBack: true))
+        index.apply(ProgressEvent(at: later, card: card("x"), kind: .aside))
+        let next = try #require(index.mark(for: card("x"), at: later, bringsBack: true))
         #expect(next.returnsAt == date("2026-09-01T10:00:00.000Z"))
     }
 }

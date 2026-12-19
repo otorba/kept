@@ -74,13 +74,15 @@ The log is JSON Lines: one event per line, each line ends with `\n`.
 | Field | Rule |
 |---|---|
 | `at` | time of the event, ISO 8601, UTC, milliseconds |
-| `card` | card id |
+| `card` | card id for all events except Match |
 | `type` | event type, see below |
 
 Event types defined so far:
 
 | `type` | Meaning |
 |---|---|
+| `match` | completed round with `set` (file name without extension) and `ms` (elapsed milliseconds including penalties) instead of `card` |
+| `sort` | initial placement with `result` equal to `new` or `familiar` |
 | `aside` | the user set the card aside |
 | `restore` | the user brought a set-aside card back with its previous schedule |
 | `review` | the user answered the card; `grade` is 1 Again, 2 Hard, 3 Good, 4 Easy |
@@ -90,7 +92,9 @@ Event types defined so far:
 ```
 
 A `review` line without a `grade` from 1 to 4 is skipped. How reviews become a schedule is in
-`scheduler.md`. Sort events will be added with their screens.
+`scheduler.md`. A Match round has a nonnegative integer time. Its best time is the minimum across devices.
+A Familiar sort starts the card in review with first-Good stability. New leaves it unscheduled.
+A later sort never replaces an existing review schedule.
 
 ### Reading and merging
 

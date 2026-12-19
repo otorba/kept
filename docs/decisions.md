@@ -14,10 +14,11 @@
 | 2026-12-05 | Match best time is a `match` log line per set, see `scheduler.md` section 8. | Owner left it to me. Progress lives in the logs; one line per round is tiny. |
 | 2026-12-05 | Library and sidebar group sets by `kind` only: "Vocabulary" and "General". | The format has no language; "English" in the design is sample text. |
 | 2026-12-19 | Keep Library and New set visible when empty. Use native Mac alerts for file errors and block conflicting card ids across sets. | Two files with the same card id would share progress. |
+| 2026-12-19 | Compress the shared settings payload inside vault.json. | Keep one settings file for both devices. |
+| 2026-12-19 | Use fewer choices or pairs on small sets. Fall back to typing for one possible answer and disable actions when no cards qualify. | Make small sets usable. |
+| 2026-12-19 | Import basic text-only front/back Anki notes. Report skipped notes. | Defer cloze, media and other note layouts. |
 
 ## Open: ask the owner before building
 
-- How Anki note types, cloze cards, images and audio map to Kept cards.
 - Other error and empty states.
-- "Include in Review" belongs in shared vault settings. The owner suggested compressing the JSON
-  to save space. Whether to compress `vault.json` remains open. Keep it plain until decided.
+- Rich Anki note types, cloze, media and review history.

@@ -16,17 +16,18 @@ public struct SetAside: Sendable {
     }
 
     public mutating func apply(_ event: ProgressEvent) {
-        switch event.kind {
+        guard case let .card(_, id, kind) = event else { return }
+        switch kind {
         case .aside:
-            if let previous = marks[event.card] {
+            if let previous = marks[id] {
                 guard let check = previous.returnsAt, event.at >= check else { return }
-                marks[event.card] = Mark(since: event.at, returnsAt: nil)
+                marks[id] = Mark(since: event.at, returnsAt: nil)
             } else {
-                marks[event.card] = Mark(since: event.at, returnsAt: Self.returnDate(after: event.at))
+                marks[id] = Mark(since: event.at, returnsAt: Self.returnDate(after: event.at))
             }
         case .restore:
-            marks.removeValue(forKey: event.card)
-        case .review:
+            marks.removeValue(forKey: id)
+        case .review, .sort:
             break
         }
     }

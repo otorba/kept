@@ -75,12 +75,12 @@ final class Library {
     func record(_ event: ProgressEvent) async throws {
         let vault = vault
         try await Task.detached { try vault.append(event) }.value
-        if case .review(let grade) = event.kind {
-            schedules[event.card] = scheduler.schedule(for: event.card, from: schedules[event.card],
-                                                        grade: grade, at: event.at)
-        } else {
-            aside.apply(event)
-        }
+        scheduler.apply(event, to: &schedules)
+        aside.apply(event)
+    }
+
+    func activeCards(in entry: Vault.Entry, at now: Date = .now) -> [Card] {
+        entry.set.cards.filter { aside.mark(for: $0.id, at: now, bringsBack: true) == nil }
     }
 
     func stats(for entry: Vault.Entry, at now: Date) -> SetStats {

@@ -14,7 +14,7 @@ final class Flashcards {
     init(library: Library, entry: Vault.Entry, now: Date = .now) {
         self.library = library
         title = entry.set.title
-        let cards = entry.set.cards.filter { library.aside.mark(for: $0.id, at: now, bringsBack: true) == nil }
+        let cards = library.activeCards(in: entry, at: now)
         total = cards.count
         remaining = cards[...]
     }

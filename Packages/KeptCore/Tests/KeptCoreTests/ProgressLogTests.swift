@@ -14,6 +14,22 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(ProgressLog.parse(line) == [event])
     }
 
+    @Test func sortAndMatchRoundTrip() {
+        let start = date("2026-12-19T12:00:00.000Z")
+        let events: [ProgressEvent] = [
+            .match(at: start, set: "work \"words\"", ms: 5901),
+            .init(at: start, card: card("a"), kind: .sort(.new)),
+            .init(at: start, card: card("b"), kind: .sort(.familiar)),
+        ]
+        let parsed = ProgressLog.parse(events.reduce(into: Data()) { $0.append(ProgressLog.line(for: $1)) })
+        #expect(parsed == events)
+        let scheduler = FSRS(desiredRetention: 0.9)
+        let schedules = scheduler.schedules(in: ProgressLog.merge([device("mac"): parsed]))
+        #expect(schedules.count == 1)
+        #expect(schedules[card("b")]?.level == .familiar)
+        #expect(schedules[card("b")]?.due == start + 2 * 86400)
+    }
+
     @Test func skipsBrokenAndUnknownLines() {
         let text = """
         {"at":"2026-12-05T09:00:00.000Z","card":"a","type":"aside"}
@@ -26,7 +42,7 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         {"at":"2026-12-05T09:04:00.000Z","card":"e","ty
         """
         let events = ProgressLog.parse(Data(text.utf8))
-        #expect(events.map(\.card) == [card("a"), card("d")])
+        #expect(events.compactMap(\.card) == [card("a"), card("d")])
     }
 
     @Test func mergeOrdersByTimeThenDeviceThenFilePosition() {
@@ -42,7 +58,7 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
                 ProgressEvent(at: t2, card: card("m1"), kind: .aside),
             ],
         ])
-        #expect(merged.map(\.event.card) == ["p2", "m1", "p1", "p3"].map(card))
+        #expect(merged.compactMap(\.event.card) == ["p2", "m1", "p1", "p3"].map(card))
         #expect(merged.map(\.device) == ["phone", "mac", "phone", "phone"].map(device))
     }
 
@@ -100,7 +116,7 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(!macLog.contains("\"b\""))
 
         let merged = try phone.readProgress()
-        #expect(merged.map(\.event.card) == ["b", "a", "c"].map(card))
+        #expect(merged.compactMap(\.event.card) == ["b", "a", "c"].map(card))
     }
 
     @Test func appendAfterTornLineStartsANewLine() throws {
@@ -112,7 +128,7 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         try handle.close()
 
         try vault.append(ProgressEvent(at: date("2026-12-05T10:00:00.000Z"), card: card("b"), kind: .aside))
-        #expect(try vault.readProgress().map(\.event.card) == ["a", "b"].map(card))
+        #expect(try vault.readProgress().compactMap(\.event.card) == ["a", "b"].map(card))
     }
 
     @Test func readsVaultWithoutProgressFolder() throws {
