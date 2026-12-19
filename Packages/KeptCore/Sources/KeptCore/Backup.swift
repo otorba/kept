@@ -89,8 +89,9 @@ extension Vault {
         try copyContents(to: staging, allowMissingFolders: true)
         try Self.marker.write(to: staging.appending(path: ".kept-backup"))
         try manager.moveItem(at: staging, to: destination)
-        let snapshots = try Self.backups(in: root).lazy.filter { $0.beforeDeletion == beforeDeletion }
-        for old in snapshots.dropFirst(14) where old.url != destination {
+        // A synced device may have a later clock. Reserve one slot for this exact snapshot.
+        let previous = try Self.backups(in: root).lazy.filter { $0.beforeDeletion == beforeDeletion && $0.id != name }
+        for old in previous.dropFirst(13) {
             try manager.removeItem(at: old.url)
         }
         return destination

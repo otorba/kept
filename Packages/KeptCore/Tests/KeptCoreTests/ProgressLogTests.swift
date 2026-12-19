@@ -314,6 +314,20 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(try FileManager.default.contentsOfDirectory(atPath: vault.root.path).count == 5)
     }
 
+    @Test func rotationKeepsTheJustCreatedDeletionBackupWhenDeviceClocksDiffer() throws {
+        let vault = try makeVault()
+        let start = date("2026-03-01T12:00:00.000Z")
+        try vault.backUp(at: start)
+        for day in 1...14 {
+            _ = try vault.snapshot(at: start + TimeInterval(day * 86400), calendar: .current, beforeDeletion: true)
+        }
+        let newest = try vault.snapshot(at: start, calendar: .current, beforeDeletion: true)
+        let list = try Vault.backups(in: vault.root)
+        #expect(list.contains { $0.url.lastPathComponent == newest.lastPathComponent })
+        #expect(list.filter { $0.beforeDeletion }.count == 14)
+        #expect(list.filter { !$0.beforeDeletion }.count == 1)
+    }
+
     @Test func backupRotatesOnlyCompletedSnapshots() throws {
         let vault = try makeVault()
         let other = vault.backupsFolder.appending(path: "kept-2020-01-01")
