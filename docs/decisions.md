@@ -13,11 +13,11 @@
 | 2026-12-05 | Review settings live in `vault.json`. | The design: "Saved in the vault. The iPhone uses the same settings." |
 | 2026-12-05 | Match best time is a `match` log line per set, see `scheduler.md` section 8. | Owner left it to me. Progress lives in the logs; one line per round is tiny. |
 | 2026-12-05 | Library and sidebar group sets by `kind` only: "Vocabulary" and "General". | The format has no language; "English" in the design is sample text. |
+| 2026-12-19 | Keep Library and New set visible when empty. Use native Mac alerts for file errors and block conflicting card ids across sets. | Two files with the same card id would share progress. |
 
 ## Open: ask the owner before building
 
 - How Anki note types, cloze cards, images and audio map to Kept cards.
-- Error and empty states. Includes two cards in different set files with the same id (a set file
-  copied in Finder): KeptCore does not detect it yet.
-- "Include in Review": the owner said "use json and compress it". `vault.json` is the likely home; what
-  "compress" means is not clear yet.
+- Other error and empty states.
+- "Include in Review" belongs in shared vault settings. The owner suggested compressing the JSON
+  to save space. Whether to compress `vault.json` remains open. Keep it plain until decided.
