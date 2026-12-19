@@ -7,7 +7,13 @@ extension Vault {
         public let url: URL
         public var id: String { url.lastPathComponent }
         public var beforeDeletion: Bool { id.count > 15 }
-        public var date: String { String(id.dropFirst(5).prefix(10)) }
+        private var date: String { String(id.dropFirst(5).prefix(10)) }
+
+        public var timestamp: String {
+            guard beforeDeletion else { return date }
+            let time = id.dropFirst(16).prefix(6)
+            return "\(date)  \(time.prefix(2)):\(time.dropFirst(2).prefix(2)):\(time.suffix(2))"
+        }
 
         fileprivate var complete: Bool {
             let marker = url.appending(path: ".kept-backup")

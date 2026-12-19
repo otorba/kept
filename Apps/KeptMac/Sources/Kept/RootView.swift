@@ -8,6 +8,7 @@ final class VaultSession {
     private let key: String
     private var access: URL?
     private(set) var library: Library?
+    var backupsRoot: URL?
     private(set) var loading = false
     var error: String?
 
@@ -24,6 +25,7 @@ final class VaultSession {
 
     func close() {
         defaults.removeObject(forKey: key)
+        backupsRoot = nil
         library = nil
         access?.stopAccessingSecurityScopedResource()
         access = nil
@@ -56,11 +58,20 @@ final class VaultSession {
         let scoped = url.startAccessingSecurityScopedResource()
         do {
             let loaded = try await Library.load(url, creating: creating, device: library?.vault.device ?? .local())
-            access?.stopAccessingSecurityScopedResource()
-            access = scoped ? url : nil
             remember(loaded)
+            if scoped {
+                access?.stopAccessingSecurityScopedResource()
+                access = url
+            }
+            backupsRoot = nil
         } catch {
-            if scoped { url.stopAccessingSecurityScopedResource() }
+            if !creating, library == nil, backupsRoot == nil,
+               let copies = try? Vault.backups(in: url), !copies.isEmpty {
+                backupsRoot = url
+                if scoped { access = url }
+            } else if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
             self.error = error.localizedDescription
         }
     }
@@ -87,7 +98,9 @@ struct RootView: View {
     var body: some View {
         @Bindable var session = session
         Group {
-            if let library = session.library {
+            if let root = session.backupsRoot {
+                BackupsView(root: root).environment(session)
+            } else if let library = session.library {
                 LibraryView(library: library, close: session.close)
                     .id(library.vault.root).environment(session)
             } else {

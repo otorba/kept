@@ -46,6 +46,44 @@ import Testing
         #expect(last.error == nil)
     }
 
+    @Test func damagedVaultCanRecoverFromTheLastDailyCopy() async throws {
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let library = try await makeLibrary()
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: []), replacing: nil)
+        let session = VaultSession(defaults: defaults)
+        await session.open(library.vault.root, creating: false)
+        try library.vault.backUp(at: .now)
+        try Data("damaged".utf8).write(to: library.vault.vaultFile)
+        let next = VaultSession(defaults: defaults)
+        await next.resume()
+        #expect(next.library == nil)
+        #expect(next.error != nil)
+        let root = try #require(next.backupsRoot)
+        let backup = try #require(try Vault.backups(in: root).first)
+        let recovered = try backup.restore(device: library.vault.device)
+        await next.open(recovered.root, creating: false)
+        #expect(next.backupsRoot == nil)
+        #expect(next.library?.entries.first?.id == entry.id)
+        #expect(try Data(contentsOf: library.vault.vaultFile) == Data("damaged".utf8))
+    }
+
+    @Test func failedDeletionLeavesTheOpenLibraryUnchanged() async throws {
+        let library = try await makeLibrary()
+        let set = CardSet(title: "Verbs", kind: .vocabulary, cards: [])
+        let entry = try await library.save(set, replacing: nil)
+        try await library.configure(entry, include: true, sort: true)
+        var changed = set
+        changed.title = "Updated elsewhere"
+        _ = try library.vault.save(changed, replacing: entry)
+        await #expect(throws: Vault.LibraryError.changed(entry.id)) { try await library.delete(entry) }
+        #expect(library.entries.first?.id == entry.id)
+        #expect(library.settings.included.contains(entry.id))
+        #expect(library.settings.sorting.contains(entry.id))
+        #expect(try library.vault.readSet(named: entry.id) == changed)
+    }
+
     @Test func createEditReopenAndSearch() async throws {
         let library = try await makeLibrary()
         #expect(library.entries.isEmpty)

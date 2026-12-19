@@ -59,6 +59,50 @@ final class KeptUITests: XCTestCase {
         app.terminate()
     }
 
+    func testDeleteAndRecoverSet() {
+        for dark in [false, true] {
+            launch(dark: dark, count: 2)
+            press(button("Phrasal verbs"))
+            press(button("Edit set"))
+            press(button("Delete set"))
+            press(app.buttons["Keep set"])
+            XCTAssertTrue(button("Delete set").exists)
+            press(button("Delete set"))
+            press(app.buttons["Delete"])
+            XCTAssertTrue(button("New set").waitForExistence(timeout: 5), app.debugDescription)
+            XCTAssertFalse(button("Phrasal verbs").exists)
+            XCTAssertFalse(button("Continue to sort").exists)
+            capture("Empty library")
+            openVaultSettings()
+            press(button("Backups"))
+            XCTAssertTrue(button("Before deletion").waitForExistence(timeout: 4), app.debugDescription)
+            capture("Backups")
+            press(button("Before deletion"))
+            press(app.buttons["Restore copy"])
+            XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 6), app.debugDescription)
+            XCTAssertTrue(button("Recovered").exists)
+            capture("Recovered vault")
+            relaunch(dark: dark)
+            XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 6))
+            XCTAssertTrue(button("Recovered").exists)
+            app.terminate()
+        }
+    }
+
+    func testDailyBackup() {
+        launch(dark: false, count: 1)
+        openVaultSettings()
+        press(button("Backups"))
+        press(button("Daily backup"))
+        press(app.buttons["Cancel"])
+        XCTAssertTrue(button("Daily backup").exists)
+        press(button("Daily backup"))
+        press(app.buttons["Restore copy"])
+        XCTAssertTrue(button("Recovered").waitForExistence(timeout: 6), app.debugDescription)
+        XCTAssertTrue(button("Phrasal verbs").exists)
+        app.terminate()
+    }
+
     func testWelcome() {
         for dark in [false, true] {
             start(dark: dark)

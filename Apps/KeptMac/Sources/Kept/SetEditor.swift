@@ -11,6 +11,7 @@ struct SetEditor: View {
     @State private var saved: Vault.Entry?
     @State private var draft: CardSet
     @State private var saving = false
+    @State private var confirmingDelete = false
     @State private var error: String?
     @FocusState private var focus: Field?
 
@@ -35,6 +36,13 @@ struct SetEditor: View {
                 if !compact { Text("Library   /").foregroundStyle(Palette.textSecondary) }
                 Text(original == nil ? "New set" : "Edit set").fontWeight(.semibold)
                 Spacer()
+                if original != nil && !addCards {
+                    Button("Delete set", systemImage: "trash", role: .destructive) {
+                        confirmingDelete = true
+                    }
+                    .labelStyle(.iconOnly).foregroundStyle(.red)
+                    .frame(width: 44, height: 44).contentShape(Rectangle()).help("Delete set")
+                }
                 Button("Cancel") { finish(saved ?? original) }.keyboardShortcut(.cancelAction)
                 Button("Done", action: save).buttonStyle(ActionStyle(primary: true)).keyboardShortcut("s")
             }
@@ -109,6 +117,22 @@ struct SetEditor: View {
             }
         }
         .disabled(saving)
+        .alert("Delete “\((saved ?? original)?.set.title ?? "")”?", isPresented: $confirmingDelete) {
+            Button("Keep set", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                guard let entry = saved ?? original else { return }
+                saving = true
+                Task {
+                    defer { saving = false }
+                    do {
+                        try await library.delete(entry)
+                        finish(nil)
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+        } message: {
+            Text("This removes the set from this vault on all synced devices. Kept saves a backup first. Unsaved edits are discarded.")
+        }
         .fileAlert($error)
     }
 

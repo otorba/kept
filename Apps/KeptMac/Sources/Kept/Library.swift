@@ -166,6 +166,12 @@ final class Library {
         return saved
     }
 
+    func delete(_ entry: Vault.Entry) async throws {
+        let previous = settings
+        settings = try await write { try $0.delete(entry, settings: previous) }
+        entries.removeAll { $0.id == entry.id }
+    }
+
     func gradeEvent(_ id: CardID, _ grade: Grade, at time: Date) -> ProgressEvent {
         let check = settings.bringsBack && aside.needsCheck(id, at: time)
         return .init(at: time, card: id, kind: check && grade != .again ? .aside : .review(grade))

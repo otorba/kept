@@ -3,6 +3,7 @@ import KeptUI
 import SwiftUI
 
 struct PhoneSettings: View {
+    @Environment(VaultSession.self) private var session
     let library: Library
     let review: () -> Void
     let showImport: () -> Void
@@ -23,6 +24,7 @@ struct PhoneSettings: View {
                 }
                 Section("Vault") {
                     LabeledContent("Current vault", value: library.vault.root.lastPathComponent)
+                    Button("Backups", systemImage: "clock.arrow.circlepath") { session.backupsRoot = library.vault.root }
                     Button("Open another vault", systemImage: "folder", action: close)
                     Button(action: showImport) { Label("Import JSON or text", systemImage: "square.and.arrow.down") }
                 }

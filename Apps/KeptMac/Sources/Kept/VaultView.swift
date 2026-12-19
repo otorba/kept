@@ -21,6 +21,7 @@ struct VaultView: View {
                         Text("All sets and progress are files in this folder.").foregroundStyle(Palette.textSecondary)
                         HStack {
                             Button("Show in Finder") { NSWorkspace.shared.open(library.vault.root) }
+                            Button("Backups") { session.backupsRoot = library.vault.root }
                             Button("Move vault", action: move)
                             Button("Open another vault", action: close)
                         }.buttonStyle(ActionStyle())
