@@ -32,7 +32,7 @@ struct PracticeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SessionHeader(title: session.title, mode: session.mode.rawValue, finish: { advance(end: true) }) {
+            SessionHeader(title: session.title, mode: session.review == nil ? session.mode.rawValue : "", finish: { advance(end: true) }) {
                 if session.response == nil {
                     Button("Set aside", systemImage: "archivebox") { advance(aside: true) }.buttonStyle(ActionStyle())
                 }
@@ -41,7 +41,7 @@ struct PracticeView: View {
             ScrollView {
                 if let card = session.current {
                     VStack(spacing: 24) {
-                        if session.mode == .learn {
+                        if session.mode == .learn && session.review == nil {
                             HStack {
                                 stage("Not seen", count: session.unseen)
                                 Image(systemName: "chevron.right")
@@ -131,7 +131,7 @@ struct PracticeView: View {
             if let example = card.example { Text(example).italic().foregroundStyle(Palette.textSecondary) }
             HStack {
                 if !session.correct { Text("The card comes back later in this session.") }
-                else if !session.options.isEmpty { Text("The card moves to Typing.") }
+                else if !session.options.isEmpty && session.review == nil { Text("The card moves to Typing.") }
                 Spacer()
                 if session.mode == .write && !session.correct {
                     Button("I was right") { advance(override: true) }.buttonStyle(ActionStyle())

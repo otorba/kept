@@ -18,6 +18,11 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
 
     public init() {}
 
+    public mutating func include(_ id: String, _ enabled: Bool) {
+        if enabled { included.insert(id) }
+        else { included.remove(id) }
+    }
+
     public var scheduler: FSRS { FSRS(desiredRetention: Double(target) / 100) }
 
     fileprivate var valid: Bool {

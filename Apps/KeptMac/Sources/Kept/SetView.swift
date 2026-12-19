@@ -9,7 +9,7 @@ struct SetView: View {
     let study: (StudyMode) -> Void
     let edit: (Bool) -> Void
     @State private var showingAside = false
-    @State private var restoring = false
+    @State private var saving = false
     @State private var error: String?
 
     var body: some View {
@@ -27,10 +27,16 @@ struct SetView: View {
             .header()
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 6) {
                         Text(entry.set.title).font(.system(size: 26, weight: .bold))
                         Text("\(stats.active) \(stats.active == 1 ? "card" : "cards"). \(entry.set.kind.rawValue.capitalized).")
                             .foregroundStyle(Palette.textSecondary)
+                        }
+                        Spacer()
+                        Toggle("Include in Review", isOn: Binding(get: { library.settings.included.contains(entry.id) },
+                                                                 set: { updateMembership($0) }))
+                            .padding(12).panel(radius: 10)
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         StrengthBar(stats: stats)
@@ -103,14 +109,26 @@ struct SetView: View {
                 .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
             }
         }
-        .disabled(restoring)
+        .disabled(saving)
         .fileAlert($error)
     }
 
-    private func restore(_ cards: [Card]) {
-        restoring = true
+    private func updateMembership(_ enabled: Bool) {
+        saving = true
         Task {
-            defer { restoring = false }
+            defer { saving = false }
+            do {
+                var next = library.settings
+                next.include(entry.id, enabled)
+                try await library.update(next)
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func restore(_ cards: [Card]) {
+        saving = true
+        Task {
+            defer { saving = false }
             do {
                 let now = Date.now
                 for card in cards where library.mark(for: card.id, at: now) != nil {

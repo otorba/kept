@@ -88,6 +88,11 @@ final class Library {
         return saved
     }
 
+    func grade(_ id: CardID, _ grade: Grade, at time: Date) async throws {
+        let check = settings.bringsBack && aside.needsCheck(id, at: time)
+        try await record(.init(at: time, card: id, kind: check && grade != .again ? .aside : .review(grade)))
+    }
+
     func record(_ event: ProgressEvent) async throws {
         let vault = vault
         try await Task.detached { try vault.append(event) }.value

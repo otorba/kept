@@ -5,10 +5,13 @@ import SwiftUI
 struct LibraryView: View {
     let library: Library
     let close: () -> Void
+    private enum Page { case library, review, settings }
+    @State private var page = Page.library
     @State private var selection: Vault.Entry?
     @State private var editing = false
     @State private var addCards = false
     private enum Session {
+        case summary(ReviewSummary)
         case cards(Flashcards), practice(Practice), match(Vault.Entry), test(Vault.Entry)
     }
     @State private var session: Session?
@@ -16,25 +19,56 @@ struct LibraryView: View {
 
     var body: some View {
         switch session {
-        case .cards(let cards): FlashcardsView(session: cards) { session = nil }
-        case .practice(let practice): PracticeView(session: practice) { session = nil }
+        case .summary(let report):
+            SummaryView(summary: report, after: library.reviewPlan().stats, done: { session = nil }) {
+                session = .cards(Flashcards(library: library, title: "Review", cards: report.missed))
+            }
+        case .cards(let cards):
+            FlashcardsView(session: cards) {
+                session = cards.current == nil ? cards.review.map(Session.summary) : nil
+            }
+        case .practice(let practice):
+            PracticeView(session: practice) {
+                session = practice.current == nil ? practice.review.map(Session.summary) : nil
+            }
         case .match(let entry): MatchView(library: library, entry: entry) { session = nil }
         case .test(let entry):
             TestView(title: entry.set.title, cards: library.activeCards(in: entry),
                      vocabulary: entry.set.kind == .vocabulary, finish: { session = nil }) { missed in
                 session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed))
             }
-        case nil: browser
+        case nil:
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                browser(library.reviewPlan(at: context.date))
+            }
         }
     }
 
-    private var browser: some View {
+    private func startReview() {
+        let plan = library.reviewPlan()
+        guard !plan.cards.isEmpty else { return }
+        let report = ReviewSummary(plan: plan, entries: library.entries)
+        switch library.settings.questions {
+        case .flashcards:
+            session = .cards(Flashcards(library: library, title: "Review", cards: plan.cards, review: report))
+        case .typing, .automatic:
+            let mode: StudyMode = library.settings.questions == .typing ? .write : .learn
+            session = .practice(Practice(library: library, cards: plan.cards, title: "Review",
+                                         vocabulary: false, mode: mode, review: report))
+        }
+    }
+
+    private func browser(_ plan: ReviewPlan) -> some View {
         let groups = Dictionary(grouping: library.entries, by: \.set.kind)
         return HStack(spacing: 0) {
-            sidebar(groups).disabled(editing)
+            sidebar(groups, plan: plan).disabled(editing || page == .settings)
             Palette.border.frame(width: 1)
             Group {
-                if editing {
+                if page == .review {
+                    ReviewView(library: library, plan: plan, settings: { page = .settings }, start: startReview)
+                } else if page == .settings {
+                    ReviewSettingsView(library: library) { page = .review }
+                } else if editing {
                     SetEditor(library: library, original: selection, addCards: addCards) { entry in
                         selection = entry
                         editing = false
@@ -54,7 +88,7 @@ struct LibraryView: View {
                     }
                     .id(selection.id)
                 } else {
-                    overview(groups)
+                    overview(groups, plan: plan)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -62,7 +96,7 @@ struct LibraryView: View {
         .background(Palette.window.ignoresSafeArea())
     }
 
-    private func sidebar(_ groups: [SetKind: [Vault.Entry]]) -> some View {
+    private func sidebar(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
         VStack(spacing: 18) {
             HStack(spacing: 6) {
                 Spacer()
@@ -88,12 +122,13 @@ struct LibraryView: View {
             .help("Open another vault")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
+                    sidebarButton("Review", entry: nil, page: .review, count: plan.cards.count)
                     sidebarButton("Library", entry: nil)
                     ForEach(SetKind.allCases, id: \.self) { kind in
                         if let entries = groups[kind] {
                             Text(kind.rawValue.capitalized).font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Palette.textSecondary).padding(.horizontal, 8).padding(.top, 16)
-                            ForEach(entries) { entry in sidebarButton(entry.set.title, entry: entry) }
+                            ForEach(entries) { entry in sidebarButton(entry.set.title, entry: entry, count: plan.counts[entry.id] ?? 0) }
                         }
                     }
                 }
@@ -104,12 +139,20 @@ struct LibraryView: View {
         .background(Palette.sidebar.ignoresSafeArea())
     }
 
-    private func sidebarButton(_ title: String, entry: Vault.Entry?) -> some View {
-        let selected = entry?.id == selection?.id
-        return Button { selection = entry } label: {
+    private func sidebarButton(_ title: String, entry: Vault.Entry?, page destination: Page = .library, count: Int = 0) -> some View {
+        let selected = destination == page && entry?.id == selection?.id
+        return Button {
+            selection = entry
+            page = destination
+        } label: {
             HStack(spacing: 8) {
-                if entry == nil { Image(systemName: "square.3.layers.3d") }
+                if entry == nil { Image(systemName: destination == .review ? "clock" : "square.3.layers.3d") }
                 Text(title).lineLimit(1)
+                if count > 0 {
+                    Spacer()
+                    Text("\(count)").font(.caption.bold()).foregroundStyle(Palette.warnText)
+                        .padding(.horizontal, 7).padding(.vertical, 2).background(Palette.warnSoft, in: Capsule())
+                }
             }
             .fontWeight(selected ? .semibold : .medium)
             .foregroundStyle(selected ? Palette.accentText : Palette.textPrimary)
@@ -119,7 +162,7 @@ struct LibraryView: View {
         }
     }
 
-    private func overview(_ groups: [SetKind: [Vault.Entry]]) -> some View {
+    private func overview(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text("Library").font(.system(size: 15, weight: .semibold))
@@ -139,6 +182,19 @@ struct LibraryView: View {
             .header()
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
+                    if !plan.cards.isEmpty && query.isEmpty {
+                        HStack(spacing: 16) {
+                            Image(systemName: "clock").font(.title2).foregroundStyle(Palette.warnText)
+                                .frame(width: 44, height: 44).background(Palette.warnSoft, in: .rect(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(plan.cards.count) ready for review").font(.headline)
+                                Text("From \(plan.counts.count) sets").foregroundStyle(Palette.textSecondary)
+                            }
+                            Spacer()
+                            Button("Open Review") { page = .review }.buttonStyle(ActionStyle(primary: true))
+                        }
+                        .padding(18).panel(radius: 14)
+                    }
                     ForEach(SetKind.allCases, id: \.self) { kind in
                         let results = groups[kind]?.filter { $0.matches(query) } ?? []
                         if !results.isEmpty {
@@ -150,11 +206,11 @@ struct LibraryView: View {
                                     Spacer()
                                     StrengthLegend()
                                 }
-                                grid(results, showNew: kind == .general && query.isEmpty)
+                                grid(results, plan: plan, showNew: kind == .general && query.isEmpty)
                             }
                         }
                     }
-                    if groups[.general] == nil && query.isEmpty { grid([], showNew: true) }
+                    if groups[.general] == nil && query.isEmpty { grid([], plan: plan, showNew: true) }
                 }
                 .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -162,7 +218,7 @@ struct LibraryView: View {
         }
     }
 
-    private func grid(_ entries: [Vault.Entry], showNew: Bool) -> some View {
+    private func grid(_ entries: [Vault.Entry], plan: ReviewPlan, showNew: Bool) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
             ForEach(entries) { entry in
                 let stats = library.stats(for: entry, at: .now)
@@ -173,7 +229,14 @@ struct LibraryView: View {
                             Text(stats.active == 1 ? "1 card" : "\(stats.active) cards")
                         }
                         StrengthBar(stats: stats)
-                        if let last = stats.lastStudy {
+                        if library.settings.included.contains(entry.id) {
+                            HStack {
+                                Text("\(plan.counts[entry.id] ?? 0) due").foregroundStyle(Palette.warnText)
+                                Spacer()
+                                Text("In Review").foregroundStyle(Palette.accentText)
+                                    .padding(.horizontal, 8).background(Palette.accentSoft, in: Capsule())
+                            }
+                        } else if let last = stats.lastStudy {
                             Text("Studied \(last.formatted(.relative(presentation: .named)))").lineLimit(1)
                         } else {
                             Text("Not started")

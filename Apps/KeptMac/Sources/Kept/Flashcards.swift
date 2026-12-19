@@ -7,6 +7,7 @@ final class Flashcards {
     private let library: Library
     let title: String
     let total: Int
+    let review: ReviewSummary?
     private var remaining: ArraySlice<Card>
     private(set) var revealedAt: Date?
     private(set) var saving = false
@@ -15,9 +16,10 @@ final class Flashcards {
         self.init(library: library, title: entry.set.title, cards: library.activeCards(in: entry, at: now))
     }
 
-    init(library: Library, title: String, cards: [Card]) {
+    init(library: Library, title: String, cards: [Card], review: ReviewSummary? = nil) {
         self.library = library
         self.title = title
+        self.review = review
         total = cards.count
         remaining = cards[...]
     }
@@ -37,16 +39,15 @@ final class Flashcards {
     /// Keep the reveal timestamp so the seeded FSRS interval agrees with the button.
     func answer(_ grade: Grade?) async throws {
         guard !saving, let current else { return }
-        let event: ProgressEvent
-        if let grade {
-            guard let revealedAt else { return }
-            event = ProgressEvent(at: revealedAt, card: current.id, kind: .review(grade))
-        } else {
-            event = ProgressEvent(at: .now, card: current.id, kind: .aside)
-        }
         saving = true
         defer { saving = false }
-        try await library.record(event)
+        if let grade {
+            guard let revealedAt else { return }
+            try await library.grade(current.id, grade, at: revealedAt)
+            review?.answered(current, passed: grade != .again)
+        } else {
+            try await library.record(.init(at: .now, card: current.id, kind: .aside))
+        }
         remaining.removeFirst()
         revealedAt = nil
     }

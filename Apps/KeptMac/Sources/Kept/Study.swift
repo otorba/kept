@@ -21,7 +21,8 @@ final class Practice {
     let library: Library
     let title: String
     let mode: StudyMode
-    let vocabulary: Bool
+    private let vocabulary: Bool
+    let review: ReviewSummary?
     private var bank: QuestionBank
     private var cards: [Card]
     private var index = 0
@@ -35,14 +36,19 @@ final class Practice {
     private(set) var saving = false
     private var answeredAt = Date.now
 
-    init(library: Library, entry: Vault.Entry, mode: StudyMode) {
+    convenience init(library: Library, entry: Vault.Entry, mode: StudyMode) {
+        self.init(library: library, cards: library.activeCards(in: entry), title: entry.set.title,
+                  vocabulary: entry.set.kind == .vocabulary, mode: mode)
+    }
+
+    init(library: Library, cards: [Card], title: String, vocabulary: Bool, mode: StudyMode, review: ReviewSummary? = nil) {
         self.library = library
         self.mode = mode
-        title = entry.set.title
-        vocabulary = entry.set.kind == .vocabulary
-        let active = library.activeCards(in: entry)
-        cards = active
-        bank = QuestionBank(cards: active)
+        self.title = title
+        self.vocabulary = vocabulary
+        self.review = review
+        self.cards = cards
+        bank = QuestionBank(cards: cards)
         prepare()
     }
 
@@ -59,6 +65,10 @@ final class Practice {
             options = []
             return
         }
+        if review != nil, let level = library.schedules[current.id]?.level, level == .familiar || level == .mastered {
+            options = []
+            return
+        }
         options = bank.choices(for: current)
         if options.isEmpty { typing.insert(current.id) }
     }
@@ -68,7 +78,7 @@ final class Practice {
         answeredAt = .now
         response = text
         correct = options.isEmpty
-            ? current.accepts(text, vocabulary: vocabulary, allowTypo: mode == .write)
+            ? current.accepts(text, vocabulary: review?.vocabulary.contains(current.id) ?? vocabulary, allowTypo: mode == .write && review == nil)
             : current.front == text
     }
 
@@ -84,9 +94,10 @@ final class Practice {
         } else {
             // Every active card appears exactly once in the first round.
             if round == 1 {
-                try await library.record(.init(at: answeredAt, card: current.id, kind: .review(passed ? .good : .again)))
+                try await library.grade(current.id, passed ? .good : .again, at: answeredAt)
+                review?.answered(current, passed: passed)
             }
-            if passed && options.isEmpty {
+            if passed && (options.isEmpty || review != nil) {
                 known += 1
                 typing.remove(current.id)
             } else {
