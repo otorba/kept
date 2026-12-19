@@ -17,5 +17,6 @@ CODE_SIGN_STYLE = Automatic
 
 MACOSX_DEPLOYMENT_TARGET = 27.0
 PRODUCT_BUNDLE_IDENTIFIER[sdk=macosx*] = app.kept.Kept.macDevelopment
-EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*] = PhoneApp.swift PhoneSettings.swift
 EXCLUDED_SOURCE_FILE_NAMES[sdk=iphone*] = KeptApp.swift WelcomeView.swift VaultView.swift
+ASSETCATALOG_COMPILER_APPICON_NAME[sdk=iphone*] = AppIcon
+EXCLUDED_SOURCE_FILE_NAMES[sdk=macosx*] = $(inherited) PhoneApp.swift PhoneSettings.swift Assets.xcassets
