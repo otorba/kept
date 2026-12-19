@@ -132,4 +132,26 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(first == second)
         #expect(try !SetFile.decode(Data(contentsOf: vault.setFile(named: "imported"))).assignedIDs)
     }
+
+    @Test func duplicateInAnotherSetBlocksOpeningBeforeWritingAnyIDs() throws {
+        let vault = try makeVault()
+        let data = Data(#"{"format":"flashcards/1","title":"T","kind":"general","cards":[{"front":"a","back":"b"},{"id":"shared","front":"c","back":"d"}]}"#.utf8)
+        try data.write(to: vault.setFile(named: "one"))
+        try data.write(to: vault.setFile(named: "two"))
+        #expect(throws: Vault.LibraryError.conflict(card("shared"), "one", "two")) { try vault.readSets() }
+        #expect(try Data(contentsOf: vault.setFile(named: "one")) == data)
+    }
+    @Test func editingPreservesIdentityAndRejectsStaleOrConflictingWrites() throws {
+        let vault = try makeVault()
+        let original = CardSet(title: "A/B", kind: .general, cards: [Card(id: card("a"), front: "A", back: "B")])
+        let first = try vault.save(original, replacing: nil)
+        var edited = original
+        edited.title = "Renamed"
+        edited.cards[0].front = "C"
+        let second = try vault.save(edited, replacing: first)
+        #expect(second.id == first.id)
+        #expect(throws: Vault.LibraryError.changed(first.id)) { try vault.save(original, replacing: first) }
+        #expect(throws: Vault.LibraryError.self) { try vault.save(original, replacing: nil) }
+        #expect(try vault.readSets().map(\.set) == [edited])
+    }
 }

@@ -57,6 +57,8 @@ set. An id is 1 to 64 characters from `A-Z a-z 0-9 - _` and is unique in the who
 
 Imported files usually have no ids. When Kept opens a set with cards that have no id, it gives each one a
 new random id and writes the file back. A file with two cards that share an id is rejected.
+Before writing assigned ids during Library loading, Kept checks all sets. If two files share an id,
+loading stops and the error identifies the id and both files. Edits keep the original file name.
 
 ## Progress log: `progress/<device>.log`
 

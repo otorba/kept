@@ -60,9 +60,90 @@ public struct Vault: Sendable {
             .sorted()
     }
 
+    public struct Entry: Identifiable, Sendable {
+        /// File name without the extension. Editing the title keeps this stable.
+        public let id: String
+        public let set: CardSet
+    }
+
+    public enum LibraryError: LocalizedError, Equatable {
+        case conflict(CardID, String, String)
+        case invalidFile(String, SetFileError)
+        case changed(String)
+
+        public var errorDescription: String? {
+            switch self {
+            case let .conflict(card, first, second):
+                "Card ID \(card) appears in both \(first).json and \(second).json. Give each card a unique ID and reopen the vault."
+            case let .invalidFile(name, reason):
+                "Cannot read \(name).json (\(reason)). Check the set file and try again."
+            case let .changed(name):
+                "\(name).json changed outside Kept. Reopen the vault before editing this set."
+            }
+        }
+    }
+
+    /// Check the entire library before committing any generated IDs.
+    public func readSets() throws -> [Entry] {
+        var entries: [Entry] = []
+        var pending: [Int] = []
+        var owners: [CardID: String] = [:]
+        try scanSets(owners: &owners) { name, decoded in
+            if decoded.assignedIDs { pending.append(entries.count) }
+            entries.append(Entry(id: name, set: decoded.set))
+        }
+        for index in pending {
+            let entry = entries[index]
+            try writeSet(entry.set, named: entry.id)
+        }
+        return entries
+    }
+
+    private func scanSets(owners: inout [CardID: String], excluding original: Entry? = nil,
+                          visit: (String, SetFile.Decoded) -> Void) throws {
+        var found = false
+        for name in try setNames() {
+            let decoded: SetFile.Decoded
+            do {
+                decoded = try decodeSet(named: name)
+            } catch let error as SetFileError {
+                throw LibraryError.invalidFile(name, error)
+            }
+            if let original, original.id == name {
+                guard decoded.set == original.set else { throw LibraryError.changed(name) }
+                found = true
+                continue
+            }
+            for card in decoded.set.cards {
+                if let first = owners.updateValue(name, forKey: card.id) {
+                    throw LibraryError.conflict(card.id, first, name)
+                }
+            }
+            visit(name, decoded)
+        }
+        if let original, !found { throw LibraryError.changed(original.id) }
+    }
+
+    /// Recheck the disk copy before saving. A cloud sync may have replaced it during editing.
+    public func save(_ set: CardSet, replacing original: Entry?) throws -> Entry {
+        let name = original?.id ?? UUID().uuidString.lowercased()
+        let data = SetFile.encode(set)
+        let validated = try SetFile.decode(data).set
+        var owners: [CardID: String] = [:]
+        for card in validated.cards { owners[card.id] = name }
+        try scanSets(owners: &owners, excluding: original) { _, _ in }
+        try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: true)
+        try data.write(to: setFile(named: name), options: original == nil ? .withoutOverwriting : .atomic)
+        return Entry(id: name, set: validated)
+    }
+
+    private func decodeSet(named name: String) throws -> SetFile.Decoded {
+        try SetFile.decode(Data(contentsOf: setFile(named: name)))
+    }
+
     /// Reads a set. Cards without an id get one, and the file is written back with the ids.
     public func readSet(named name: String) throws -> CardSet {
-        let decoded = try SetFile.decode(try Data(contentsOf: setFile(named: name)))
+        let decoded = try decodeSet(named: name)
         if decoded.assignedIDs { try writeSet(decoded.set, named: name) }
         return decoded.set
     }
