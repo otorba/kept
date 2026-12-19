@@ -6,6 +6,11 @@ extension Card {
         front.replacing(/\([^()]*\)/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var termForms: [String] {
+        guard front.contains("(") else { return [front] }
+        return [front.replacing(/[()]/, with: ""), shortTerm].filter { !$0.isEmpty }
+    }
+
     private static func normalized(_ text: String) -> String {
         text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
@@ -14,9 +19,8 @@ extension Card {
         let typed = Self.normalized(response)
         guard !typed.isEmpty else { return false }
         guard vocabulary else { return typed == Self.normalized(front) }
-        let plain = front.replacing(/[()]/, with: "")
         let answer = Self.normalized(response.replacing(/[()]/, with: ""))
-        for form in [plain, shortTerm] {
+        for form in termForms {
             let expected = Self.normalized(form)
             guard !expected.isEmpty else { continue }
             if expected == answer { return true }
@@ -38,16 +42,16 @@ extension Card {
             && a.dropFirst(i + 2) == b.dropFirst(i + 2)
     }
 
-    var missingTerm: String? {
+    /// Reuse the spelling variants accepted by typing, including optional parts.
+    public var missingTerm: String? {
         guard let example else { return nil }
-        for term in [front, shortTerm] where !term.isEmpty {
-            guard let range = example.range(of: term, options: .caseInsensitive) else { continue }
-            let left = example[..<range.lowerBound].last
-            let right = example[range.upperBound...].first
-            guard left?.isLetter != true, right?.isLetter != true else { continue }
-            return example.replacingCharacters(in: range, with: "______")
-        }
-        return nil
+        var forms = termForms
+        if front.contains("(") { forms.insert(front, at: 0) }
+        let alternatives = forms.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        let pattern = #"(?i)(?<![\p{L}\p{M}\p{N}])(?:\#(alternatives))(?![\p{L}\p{M}\p{N}])"#
+        let cue = example.replacingOccurrences(of: pattern, with: "______", options: .regularExpression)
+        guard cue != example, cue.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
+        return cue
     }
 }
 

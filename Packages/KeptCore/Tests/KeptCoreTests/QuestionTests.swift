@@ -14,6 +14,22 @@ import Testing
         #expect(term.missingTerm == "We ______ today.")
     }
 
+    @Test func contextHidesEveryOccurrenceAndNeedsARealCue() {
+        var card = term
+        card.example = "Push back on the deadline, then push back on cost."
+        #expect(card.missingTerm == "______ the deadline, then ______ cost.")
+        card.example = "Push back!"
+        #expect(card.missingTerm == nil)
+        card.front = "art"
+        card.example = "Start with art today."
+        #expect(card.missingTerm == "Start with ______ today.")
+        card.example = "Start the party."
+        #expect(card.missingTerm == nil)
+        card.front = "C++"
+        card.example = "We use C++ here."
+        #expect(card.missingTerm == "We use ______ here.")
+    }
+
     @Test func noAmbiguousAnswers() {
         let bank = QuestionBank(cards: [term, Card(id: card("y"), front: "object", back: term.back)])
         #expect(bank.choices(for: term).isEmpty)
