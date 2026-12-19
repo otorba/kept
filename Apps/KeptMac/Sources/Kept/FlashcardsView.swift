@@ -90,11 +90,13 @@ struct FlashcardsView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func gradeButton(_ grade: Grade, interval: TimeInterval) -> some View {
+    private func gradeButton(_ grade: Grade, interval: TimeInterval?) -> some View {
         let tint = grade == .again ? Palette.warnText : (grade == .easy ? Palette.accentText : Palette.textPrimary)
         let key = String(grade.rawValue)
-        let time = Duration.seconds(interval).formatted(.units(allowed: [.days, .hours, .minutes, .seconds],
-                                                               width: .abbreviated, maximumUnitCount: 2))
+        let time = interval.map {
+            Duration.seconds($0).formatted(.units(allowed: [.days, .hours, .minutes, .seconds],
+                                                  width: .abbreviated, maximumUnitCount: 2))
+        } ?? "Set aside"
         return Button { answer(grade) } label: {
             VStack(spacing: 3) {
                 Text(String(describing: grade).capitalized)

@@ -54,7 +54,7 @@ import Testing
         #expect(try library.vault.readProgress().isEmpty)
         let time = Date(timeIntervalSince1970: Date.now.timeIntervalSince1970.rounded(.down) - 60)
         session.flip(at: time)
-        let interval = session.interval(for: grade, card: first, at: time)
+        let interval = try #require(session.interval(for: grade, card: first, at: time))
         try await session.answer(grade)
         #expect(session.revealedAt == nil)
         #expect(session.current == second)
@@ -166,14 +166,35 @@ import Testing
             try await library.record(.init(at: .now - 200 * 86400, card: card.id, kind: .aside))
         }
         #expect(library.reviewPlan().cards.count == 2)
-        try await library.grade(cards[0].id, .good, at: .now)
-        try await library.grade(cards[1].id, .again, at: .now)
+        let session = Flashcards(library: library, entry: entry)
+        for grade in [Grade.hard, .good, .easy] {
+            #expect(session.interval(for: grade, card: cards[0], at: .now) == nil)
+        }
+        session.flip()
+        try await session.answer(.good)
+        session.flip()
+        try await session.answer(.again)
         let phone = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
         #expect(phone.settings == settings)
         #expect(phone.mark(for: cards[0].id, at: .now)?.returnsAt == nil)
         #expect(phone.activeCards(in: entry) == [cards[1]])
         #expect(phone.schedules[cards[1].id]?.level == .learning)
         #expect(phone.reviewPlan().cards.isEmpty)
+    }
+
+    @Test func passingASixMonthCheckRemovesTheCardFromLearn() async throws {
+        let library = try await makeLibrary()
+        let cards = [Card(id: .random(), front: "one", back: "1"), Card(id: .random(), front: "two", back: "2")]
+        let entry = try await library.save(CardSet(title: "Words", kind: .general, cards: cards), replacing: nil)
+        try await library.record(.init(at: .now - 200 * 86400, card: cards[0].id, kind: .aside))
+        let session = Practice(library: library, entry: entry, mode: .learn)
+        for card in cards {
+            session.check(card.front)
+            try await session.advance()
+            #expect(session.options.isEmpty)
+        }
+        #expect(session.current == nil)
+        #expect(library.activeCards(in: entry) == [cards[1]])
     }
 
     @Test func sortCanUndoAndResumeOnAnotherDevice() async throws {

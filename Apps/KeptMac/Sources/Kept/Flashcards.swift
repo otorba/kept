@@ -31,7 +31,8 @@ final class Flashcards {
         revealedAt = revealedAt == nil ? now : nil
     }
 
-    func interval(for grade: Grade, card: Card, at time: Date) -> TimeInterval {
+    func interval(for grade: Grade, card: Card, at time: Date) -> TimeInterval? {
+        guard library.gradeEvent(card.id, grade, at: time).kind != .aside else { return nil }
         let next = library.scheduler.schedule(for: card.id, from: library.schedules[card.id], grade: grade, at: time)
         return next.due.timeIntervalSince(time)
     }
@@ -43,7 +44,7 @@ final class Flashcards {
         defer { saving = false }
         if let grade {
             guard let revealedAt else { return }
-            try await library.grade(current.id, grade, at: revealedAt)
+            try await library.record(library.gradeEvent(current.id, grade, at: revealedAt))
             review?.answered(current, passed: grade != .again)
         } else {
             try await library.record(.init(at: .now, card: current.id, kind: .aside))

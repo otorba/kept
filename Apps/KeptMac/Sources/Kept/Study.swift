@@ -87,23 +87,28 @@ final class Practice {
         saving = true
         defer { saving = false }
         let passed = correct || override
+        // Every active card appears exactly once in the first round.
+        let event: ProgressEvent?
         if setAside {
-            try await library.record(.init(at: .now, card: current.id, kind: .aside))
+            event = .init(at: .now, card: current.id, kind: .aside)
+        } else if round == 1 {
+            event = library.gradeEvent(current.id, passed ? .good : .again, at: answeredAt)
+        } else {
+            event = nil
+        }
+        if let event {
+            try await library.record(event)
+            if !setAside { review?.answered(current, passed: passed) }
+        }
+        if event?.kind == .aside {
             typing.remove(current.id)
             bank.remove(current.id)
+        } else if passed && (options.isEmpty || review != nil) {
+            known += 1
+            typing.remove(current.id)
         } else {
-            // Every active card appears exactly once in the first round.
-            if round == 1 {
-                try await library.grade(current.id, passed ? .good : .again, at: answeredAt)
-                review?.answered(current, passed: passed)
-            }
-            if passed && (options.isEmpty || review != nil) {
-                known += 1
-                typing.remove(current.id)
-            } else {
-                if passed { typing.insert(current.id) }
-                next.append(current)
-            }
+            if passed { typing.insert(current.id) }
+            next.append(current)
         }
         index += 1
         if index == cards.count, !next.isEmpty {
