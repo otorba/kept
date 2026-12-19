@@ -36,12 +36,12 @@ struct PracticeView: View {
                 if session.response == nil {
                     Button("Set aside", systemImage: "archivebox") { advance(aside: true) }.buttonStyle(ActionStyle())
                 }
-                Text(session.mode == .learn ? "Round \(session.round)" : session.progress).monospacedDigit()
+                Text(!compact && session.mode == .learn ? "Round \(session.round)" : session.progress).monospacedDigit()
             }
             ScrollView {
                 if let card = session.current {
                     VStack(spacing: 24) {
-                        if session.mode == .learn && session.review == nil {
+                        if !compact && session.mode == .learn && session.review == nil {
                             HStack(spacing: compact ? 3 : 8) {
                                 stage("Not seen", count: session.unseen)
                                 Image(systemName: "chevron.right")
@@ -54,13 +54,19 @@ struct PracticeView: View {
                             .foregroundStyle(Palette.textSecondary).font(compact ? .caption2 : .body)
                         }
                         VStack(alignment: .leading, spacing: 16) {
-                            Text("Definition").fontWeight(.semibold).foregroundStyle(Palette.textSecondary)
-                            Text(card.back).font(.system(size: 30, weight: .semibold))
+                            if compact && session.mode == .learn {
+                                Text(session.title).font(.footnote.bold()).foregroundStyle(Palette.accentText)
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Palette.accentSoft, in: Capsule())
+                            } else {
+                                Text("Definition").fontWeight(.semibold).foregroundStyle(Palette.textSecondary)
+                            }
+                            Text(card.back).font(.system(size: compact ? 28 : 30, weight: .semibold))
                             Text(session.options.isEmpty ? "Type the term." : "Which term has this meaning?")
                                 .foregroundStyle(Palette.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(34).panel(radius: 24).shadow(color: .black.opacity(0.05), radius: 12, y: 7)
+                        .padding(compact ? 24 : 34).panel(radius: 24).shadow(color: .black.opacity(0.05), radius: 12, y: 7)
                         if !session.options.isEmpty {
                             answers(card)
                         } else if session.response == nil {
@@ -84,7 +90,7 @@ struct PracticeView: View {
                     }
                     .padding(.horizontal, compact ? 16 : 0)
                     .frame(maxWidth: session.mode == .learn ? 760 : 680)
-                    .padding(.vertical, session.mode == .learn ? 32 : 88)
+                    .padding(.vertical, compact ? 18 : session.mode == .learn ? 32 : 88)
                     .frame(maxWidth: .infinity)
                 }
             }
@@ -101,14 +107,14 @@ struct PracticeView: View {
     }
 
     private func answers(_ card: Card) -> some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: compact ? 1 : 2), spacing: 12) {
             ForEach(session.options.enumerated(), id: \.offset) { index, text in
                 let right = session.response != nil && card.front == text
                 let wrong = !right && session.response == text
                 Button { session.check(text) } label: {
                     HStack(spacing: 12) {
-                        Text("\(index + 1)").frame(width: 24, height: 24).panel(radius: 6)
-                        Text(text).font(.system(size: 16, weight: .medium))
+                        if !compact { Text("\(index + 1)").frame(width: 24, height: 24).panel(radius: 6) }
+                        Text(text).font(.system(size: compact ? 18 : 16, weight: compact ? .semibold : .medium))
                         Spacer()
                         if right || wrong { Image(systemName: right ? "checkmark" : "xmark") }
                     }

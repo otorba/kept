@@ -16,6 +16,7 @@ struct LibraryView: View {
     }
     @State private var session: Session?
     @State private var query = ""
+    @State private var searching = false
     @State private var maintenanceError: String?
     @State private var refreshError: String?
 
@@ -95,10 +96,11 @@ struct LibraryView: View {
                     sidebarButton("Review", entry: nil, page: .review)
                     sidebarButton("Settings", entry: nil, page: .vault)
                 }
-                .font(.subheadline).padding(10).background(Palette.surface)
+                .padding(5).frame(maxWidth: 306).panel(radius: 34)
+                .shadow(color: .black.opacity(0.08), radius: 12, y: 4).padding(.horizontal, 12)
             }
         }
-        .background(Palette.window.ignoresSafeArea())
+        .background(Palette.inset.ignoresSafeArea())
         #else
         return HStack(spacing: 0) {
             sidebar(groups, plan: plan).disabled(editing || page == .settings || page == .importing)
@@ -134,7 +136,7 @@ struct LibraryView: View {
                 addCards = false
             }
         } else if let selection {
-            SetView(library: library, entry: selection, back: { self.selection = nil }, study: { mode in
+            SetView(library: library, entry: selection, due: plan.counts[selection.id, default: 0], back: { self.selection = nil }, study: { mode in
                 switch mode {
                 case .flashcards: session = .cards(Flashcards(library: library, entry: selection))
                 case .learn, .write: session = .practice(Practice(library: library, entry: selection, mode: mode))
@@ -213,6 +215,17 @@ struct LibraryView: View {
             selection = entry
             page = destination
         } label: {
+            #if os(iOS)
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.body)
+                Text(title).font(.caption2.weight(.semibold))
+            }
+            .foregroundStyle(selected ? Palette.accentText : Palette.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(selected ? Palette.accentSoft : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            #else
             HStack(spacing: 8) {
                 if entry == nil { Image(systemName: icon) }
                 Text(title).lineLimit(1)
@@ -227,76 +240,76 @@ struct LibraryView: View {
             .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .background(selected ? Palette.sidebarSelection : Color.clear, in: .rect(cornerRadius: 7))
             .contentShape(Rectangle())
+            #endif
         }
     }
 
     private func overview(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                if !compact { Text("Library").font(.system(size: 15, weight: .semibold)) }
-                Spacer()
-                HStack {
-                    Image(systemName: "magnifyingglass")
-                    TextField("Search sets and cards", text: $query).textFieldStyle(.plain)
-                    if !query.isEmpty {
-                        Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly)
+                if compact && !searching {
+                    Button(library.vault.root.lastPathComponent, systemImage: "folder") { page = .vault }
+                        .buttonStyle(ActionStyle()).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Search sets and cards", systemImage: "magnifyingglass") { searching = true }
+                        .labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(Rectangle())
+                } else {
+                    if !compact { Text("Library").font(.headline); Spacer() }
+                    HStack {
+                        Image(systemName: "magnifyingglass")
+                        TextField("Search sets and cards", text: $query).textFieldStyle(.plain)
+                        if !query.isEmpty || compact {
+                            Button("Clear", systemImage: "xmark.circle.fill") {
+                                query = ""
+                                searching = false
+                            }.labelStyle(.iconOnly)
+                        }
                     }
+                    .foregroundStyle(Palette.textSecondary)
+                    .padding(.horizontal, 10).frame(maxWidth: compact ? .infinity : 260, minHeight: compact ? 44 : 32).panel(radius: 8)
                 }
-                .foregroundStyle(Palette.textSecondary)
-                .padding(.horizontal, 10).frame(maxWidth: 260, minHeight: compact ? 40 : 32).panel(radius: 8)
                 #if os(macOS)
                 Button("Import", systemImage: "square.and.arrow.down") { page = .importing }
                     .buttonStyle(ActionStyle())
                 #endif
                 Button("New set", systemImage: "plus") { editing = true }
-                    .buttonStyle(ActionStyle(primary: true)).keyboardShortcut("n")
+                    #if os(iOS)
+                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
+                    .foregroundStyle(.white).background(Palette.accent, in: Circle())
+                    #else
+                    .buttonStyle(ActionStyle(primary: true))
+                    #endif
+                    .keyboardShortcut("n")
             }
             .header()
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    if compact {
-                        VStack(alignment: .leading) {
-                            Text(library.vault.root.lastPathComponent).font(.footnote).foregroundStyle(Palette.textSecondary)
-                            Text("Library").font(.largeTitle.bold())
+                VStack(alignment: .leading, spacing: compact ? 16 : 28) {
+                    if compact { Text("Library").font(.largeTitle.bold()) }
+                    if query.isEmpty {
+                        if !plan.cards.isEmpty {
+                            banner("Open Review", icon: "clock",
+                                   title: "^[\(plan.cards.count) cards](inflect: true) ready for review",
+                                   detail: "From ^[\(plan.counts.count) sets](inflect: true)", primary: true) {
+                                page = .review
+                            }
                         }
-                    }
-                    ForEach(library.entries) { entry in
-                        if library.settings.sorting.contains(entry.id) && query.isEmpty {
-                            let sorted = entry.set.cards.count { library.progress.placements[$0.id] != nil }
-                            if sorted < entry.set.cards.count {
-                                HStack(spacing: 16) {
-                                    Image(systemName: "archivebox").font(.title2).foregroundStyle(Palette.accentText)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("Continue to sort \(entry.set.title)").font(.headline)
-                                        Text("Sorted \(sorted) of ^[\(entry.set.cards.count) imported cards](inflect: true).")
-                                            .foregroundStyle(Palette.textSecondary)
-                                    }
-                                    Spacer()
-                                    Button("Continue") {
+                        ForEach(library.entries) { entry in
+                            if library.settings.sorting.contains(entry.id) {
+                                let sorted = entry.set.cards.count { library.progress.placements[$0.id] != nil }
+                                if sorted < entry.set.cards.count {
+                                    banner("Continue", icon: "archivebox", title: "Continue to sort",
+                                           detail: "\(entry.set.title). \(sorted) of \(entry.set.cards.count) sorted.") {
                                         selection = entry
                                         session = .sort(SortSession(library: library, entry: entry))
-                                    }.buttonStyle(ActionStyle())
-                                }.padding(18).panel(radius: 14)
+                                    }
+                                }
                             }
                         }
-                    }
-                    if !plan.cards.isEmpty && query.isEmpty {
-                        HStack(spacing: 16) {
-                            Image(systemName: "clock").font(.title2).foregroundStyle(Palette.warnText)
-                                .frame(width: 44, height: 44).background(Palette.warnSoft, in: .rect(cornerRadius: 12))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("\(plan.cards.count) ready for review").font(.headline)
-                                Text("From ^[\(plan.counts.count) sets](inflect: true)").foregroundStyle(Palette.textSecondary)
-                            }
-                            Spacer()
-                            Button("Open Review") { page = .review }.buttonStyle(ActionStyle(primary: true))
-                        }
-                        .padding(18).panel(radius: 14)
                     }
                     ForEach(SetKind.allCases, id: \.self) { kind in
                         let results = groups[kind]?.filter { $0.matches(query) } ?? []
                         if !results.isEmpty {
-                            VStack(spacing: 14) {
+                            VStack(spacing: compact ? 8 : 14) {
                                 HStack {
                                     Text(kind.rawValue.capitalized).fontWeight(.semibold)
                                     Text(results.count == 1 ? "1 set" : "\(results.count) sets")
@@ -304,7 +317,16 @@ struct LibraryView: View {
                                     Spacer()
                                     if !compact { StrengthLegend() }
                                 }
-                                grid(results, plan: plan, showNew: !compact && kind == .general && query.isEmpty)
+                                if compact {
+                                    VStack(spacing: 0) {
+                                        ForEach(results) { entry in
+                                            if entry.id != results.first?.id { Divider().padding(.leading, 16) }
+                                            setRow(entry, due: plan.counts[entry.id, default: 0])
+                                        }
+                                    }.panel(radius: 18)
+                                } else {
+                                    grid(results, plan: plan, showNew: kind == .general && query.isEmpty)
+                                }
                             }
                         }
                     }
@@ -313,6 +335,55 @@ struct LibraryView: View {
                 .padding(.horizontal, compact ? 16 : 32).padding(.vertical, 22).frame(maxWidth: 1080)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+    }
+
+    private func banner(_ label: String, icon: String, title: LocalizedStringKey,
+                        detail: LocalizedStringKey, primary: Bool = false, action: @escaping () -> Void) -> some View {
+        let content = HStack(spacing: 12) {
+            Image(systemName: icon).font(.title3).foregroundStyle(primary ? Palette.warnText : Palette.accentText)
+                .frame(width: 44, height: 44)
+                .background(primary ? Palette.warnSoft : Palette.accentSoft, in: .rect(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(detail).font(compact ? .subheadline : .body).foregroundStyle(Palette.textSecondary)
+            }
+            Spacer(minLength: 0)
+            if compact {
+                Image(systemName: "chevron.right").foregroundStyle(Palette.textSecondary)
+            } else {
+                Button(label, action: action).buttonStyle(ActionStyle(primary: primary))
+            }
+        }
+        .multilineTextAlignment(.leading).padding(compact ? 14 : 18).panel(radius: compact ? 18 : 14)
+        return Group {
+            if compact {
+                Button(action: action) { content }
+                    .accessibilityLabel(Text("\(label), \(Text(title)), \(Text(detail))"))
+            } else { content }
+        }
+    }
+
+    private func setRow(_ entry: Vault.Entry, due: Int) -> some View {
+        let stats = library.stats(for: entry, at: .now)
+        return Button { selection = entry } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(entry.set.title).font(.body.weight(.semibold))
+                    HStack {
+                        StrengthBar(stats: stats).frame(maxWidth: 120)
+                        Text("^[\(stats.active) cards](inflect: true)").font(.footnote).foregroundStyle(Palette.textSecondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                if due > 0 {
+                    Text("\(due) due").font(.footnote.bold()).foregroundStyle(Palette.warnText)
+                        .padding(.horizontal, 8).padding(.vertical, 4).background(Palette.warnSoft, in: Capsule())
+                } else {
+                    Image(systemName: "chevron.right").foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle())
         }
     }
 

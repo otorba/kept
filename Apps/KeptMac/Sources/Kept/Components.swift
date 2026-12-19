@@ -10,7 +10,7 @@ extension View {
 
     func header() -> some View {
         padding(.horizontal, compact ? 16 : 32).frame(height: 52)
-            .overlay(alignment: .bottom) { Palette.border.frame(height: 1) }
+            .overlay(alignment: .bottom) { if !compact { Palette.border.frame(height: 1) } }
     }
 }
 
@@ -21,8 +21,8 @@ struct ActionStyle: ButtonStyle {
         configuration.label
             .fontWeight(primary ? .semibold : .medium)
             .foregroundStyle(primary ? Color.white : Palette.textPrimary)
-            .padding(.horizontal, 12).frame(minHeight: compact ? 42 : 32)
-            .panel(radius: 8, border: primary ? Palette.accent : Palette.border,
+            .padding(.horizontal, 12).frame(minHeight: compact ? 44 : 32)
+            .panel(radius: compact ? 22 : 8, border: primary ? Palette.accent : Palette.border,
                    fill: primary ? Palette.accent : Palette.surface)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }

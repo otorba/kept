@@ -5,6 +5,7 @@ import SwiftUI
 struct SetView: View {
     let library: Library
     let entry: Vault.Entry
+    let due: Int
     let back: () -> Void
     let study: (StudyMode) -> Void
     let edit: (Bool) -> Void
@@ -26,53 +27,49 @@ struct SetView: View {
             }
             .header()
             ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    adaptiveStack {
+                VStack(alignment: .leading, spacing: compact ? 14 : 28) {
+                    HStack {
                         VStack(alignment: .leading, spacing: 6) {
-                        Text(entry.set.title).font(.system(size: 26, weight: .bold))
-                        Text("\(stats.active) \(stats.active == 1 ? "card" : "cards"). \(entry.set.kind.rawValue.capitalized).")
-                            .foregroundStyle(Palette.textSecondary)
+                            Text(entry.set.title).font(.system(size: 26, weight: .bold))
+                            HStack(spacing: 5) {
+                                Text("^[\(stats.active) cards](inflect: true).")
+                                if !compact { Text("\(entry.set.kind.rawValue.capitalized).") }
+                                if library.settings.included.contains(entry.id) {
+                                    Text("\(due) due today.").fontWeight(.semibold).foregroundStyle(Palette.warnText)
+                                }
+                            }.font(compact ? .subheadline : .body).foregroundStyle(Palette.textSecondary)
                         }
                         Spacer()
-                        Toggle("Include in Review", isOn: Binding(get: { library.settings.included.contains(entry.id) },
-                                                                 set: { updateMembership($0) }))
-                            .padding(12).panel(radius: 10)
+                        if !compact { membership }
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         StrengthBar(stats: stats)
                         StrengthLegend(stats: stats)
                     }
-                    .padding(.horizontal, 20).padding(.vertical, 16).panel()
+                    .padding(.horizontal, 16).padding(.vertical, 14).panel(radius: compact ? 18 : 12)
                     if showingAside {
                         Text("These cards stay in the set. They do not appear in study sessions or count as due.")
                             .foregroundStyle(Palette.textSecondary)
                     } else if stats.active > 0 {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("Study this set").fontWeight(.semibold)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 150 : 170), spacing: 12)], spacing: 12) {
+                        if compact {
+                            VStack(spacing: 0) {
                                 ForEach(StudyMode.allCases, id: \.self) { mode in
-                                    Button { study(mode) } label: {
-                                        let primary = mode == .flashcards
-                                        VStack(alignment: .leading, spacing: 7) {
-                                            Image(systemName: mode.details.icon)
-                                                .foregroundStyle(primary ? Color.white : Palette.accentText)
-                                                .frame(width: 32, height: 32)
-                                                .background(primary ? Palette.accent : Palette.sidebar, in: .rect(cornerRadius: 8))
-                                            Text(mode.rawValue).font(.system(size: 14, weight: .semibold))
-                                            Text(mode.details.description).font(.system(size: 12))
-                                                .foregroundStyle(Palette.textEmphasis).fixedSize(horizontal: false, vertical: true)
-                                        }
-                                        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-                                        .padding(14).panel(border: primary ? Palette.accent : Palette.border,
-                                                           fill: primary ? Palette.accentSoft : Palette.surface)
-                                    }
+                                    if mode != .flashcards { Divider().padding(.leading, 16) }
+                                    modeButton(mode)
+                                }
+                            }.panel(radius: 18)
+                        } else {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Study this set").fontWeight(.semibold)
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
+                                    ForEach(StudyMode.allCases, id: \.self) { mode in modeButton(mode) }
                                 }
                             }
                         }
                     }
-                    adaptiveStack {
-                        Text(showingAside ? "Set aside" : "Cards").fontWeight(.semibold)
-                        Spacer()
+                    if compact { membership }
+                    HStack {
+                        if !compact { Text(showingAside ? "Set aside" : "Cards").fontWeight(.semibold); Spacer() }
                         if showingAside && stats.active < entry.set.cards.count {
                             Button("Restore all") { restore(entry.set.cards) }.buttonStyle(ActionStyle())
                         }
@@ -80,7 +77,7 @@ struct SetView: View {
                             Text("Active \(stats.active)").tag(false)
                             Text("Set aside \(entry.set.cards.count - stats.active)").tag(true)
                         }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                        .pickerStyle(.segmented).labelsHidden().fixedSize(horizontal: !compact, vertical: true)
                     }
                     LazyVStack(spacing: 0) {
                         #if os(macOS)
@@ -113,6 +110,43 @@ struct SetView: View {
         }
         .disabled(saving)
         .fileAlert($error)
+    }
+
+    private var membership: some View {
+        Toggle(isOn: Binding(get: { library.settings.included.contains(entry.id) }, set: updateMembership)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Include in Review").fontWeight(.semibold)
+                Text("Cards go to the long-term queue").font(.caption).foregroundStyle(Palette.textSecondary)
+            }
+        }.padding(12).panel(radius: compact ? 18 : 10)
+    }
+
+    private func modeButton(_ mode: StudyMode) -> some View {
+        let primary = mode == .flashcards
+        let layout = compact ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
+        return Button { study(mode) } label: {
+            layout {
+                Image(systemName: mode.details.icon)
+                    .foregroundStyle(primary ? Color.white : Palette.accentText)
+                    .frame(width: 34, height: 34)
+                    .background(primary ? Palette.accent : Palette.sidebar, in: .rect(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(mode.rawValue).font(compact ? .body.weight(.semibold) : .system(size: 14, weight: .semibold))
+                    Text(mode.details.description).font(compact ? .footnote : .system(size: 12))
+                        .foregroundStyle(Palette.textEmphasis).fixedSize(horizontal: false, vertical: true)
+                }
+                if compact {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: compact ? 40 : 98, alignment: compact ? .leading : .topLeading)
+            .padding(.horizontal, 14).padding(.vertical, compact ? 10 : 14)
+            .panel(border: compact ? .clear : primary ? Palette.accent : Palette.border,
+                   fill: compact ? .clear : primary ? Palette.accentSoft : Palette.surface)
+            .contentShape(Rectangle())
+        }
     }
 
     private func updateMembership(_ enabled: Bool) {
