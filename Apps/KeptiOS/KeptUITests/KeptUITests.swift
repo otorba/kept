@@ -3,6 +3,7 @@ import XCTest
 @MainActor
 final class KeptUITests: XCTestCase {
     private let app = XCUIApplication()
+    private let sessionID = UUID().uuidString
 
     private func launch(dark: Bool, count: Int = 6) {
         let cards = [
@@ -23,12 +24,39 @@ final class KeptUITests: XCTestCase {
 
     private func start(dark: Bool) {
         continueAfterFailure = false
+        app.launchEnvironment["KEPT_UI_SESSION"] = sessionID
         #if os(macOS)
         app.launchEnvironment["KEPT_UI_APPEARANCE"] = dark ? "dark" : "light"
         #else
         app.launchArguments = ["-appearance", dark ? "2" : "1"]
         #endif
         app.launch()
+    }
+
+    private func relaunch(dark: Bool) {
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "KEPT_UI_SET")
+        start(dark: dark)
+    }
+
+    private func openVaultSettings() {
+        #if os(macOS)
+        press(button("Vault"))
+        #else
+        press(button("Settings"))
+        #endif
+    }
+
+    func testReopenAndForgetVault() {
+        launch(dark: false)
+        relaunch(dark: true)
+        XCTAssertTrue(button("Phrasal verbs").waitForExistence(timeout: 5), app.debugDescription)
+        openVaultSettings()
+        press(button("Open another vault"))
+        XCTAssertTrue(button("Create a new vault").waitForExistence(timeout: 4))
+        relaunch(dark: false)
+        XCTAssertTrue(button("Open a vault").waitForExistence(timeout: 4))
+        app.terminate()
     }
 
     func testWelcome() {

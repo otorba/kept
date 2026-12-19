@@ -22,9 +22,8 @@ struct PhoneSettings: View {
                     LabeledContent("Sets in Review", value: "\(library.settings.included.count) of \(library.entries.count)")
                 }
                 Section("Vault") {
-                    Button(action: close) {
-                        Label(library.vault.root.lastPathComponent, systemImage: "folder")
-                    }
+                    LabeledContent("Current vault", value: library.vault.root.lastPathComponent)
+                    Button("Open another vault", systemImage: "folder", action: close)
                     Button(action: showImport) { Label("Import JSON or text", systemImage: "square.and.arrow.down") }
                 }
                 Section("Appearance") {

@@ -3,6 +3,7 @@ import KeptUI
 import SwiftUI
 
 struct VaultView: View {
+    @Environment(VaultSession.self) private var session
     let library: Library
     let close: () -> Void
     @State private var logs: [String: VaultFiles.Stamp] = [:]
@@ -99,6 +100,7 @@ struct VaultView: View {
             do {
                 try await Task.detached { try FileManager.default.moveItem(at: source, to: destination) }.value
                 close()
+                await session.open(destination, creating: false)
             } catch { self.error = error.localizedDescription }
         }
     }

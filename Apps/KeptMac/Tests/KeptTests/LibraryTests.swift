@@ -19,6 +19,33 @@ import Testing
         #expect(DeviceID.local(in: reopened) == first)
     }
 
+    @Test func reopenNeverCreatesAnUnavailableVaultAndCloseForgetsIt() async throws {
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let library = try await makeLibrary()
+        let root = library.vault.root
+        let first = VaultSession(defaults: defaults)
+        await first.open(root, creating: false)
+        #expect(first.library != nil)
+        let offline = root.appendingPathComponent("vault-offline.json")
+        try FileManager.default.moveItem(at: library.vault.vaultFile, to: offline)
+        let failed = VaultSession(defaults: defaults)
+        await failed.resume()
+        #expect(failed.error != nil)
+        #expect(failed.library == nil)
+        #expect(!FileManager.default.fileExists(atPath: library.vault.vaultFile.path))
+        try FileManager.default.moveItem(at: offline, to: library.vault.vaultFile)
+        let retry = VaultSession(defaults: defaults)
+        await retry.resume()
+        #expect(retry.library != nil)
+        retry.close()
+        let last = VaultSession(defaults: defaults)
+        await last.resume()
+        #expect(last.library == nil)
+        #expect(last.error == nil)
+    }
+
     @Test func createEditReopenAndSearch() async throws {
         let library = try await makeLibrary()
         #expect(library.entries.isEmpty)
