@@ -64,7 +64,9 @@ extension Vault {
     }
 
     public func backUp(at now: Date, calendar: Calendar = .current) throws {
-        _ = try snapshot(at: now, calendar: calendar, beforeDeletion: false)
+        try coordinated {
+            _ = try snapshot(at: now, calendar: calendar, beforeDeletion: false)
+        }
     }
 
     func snapshot(at now: Date, calendar: Calendar, beforeDeletion: Bool) throws -> URL {

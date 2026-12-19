@@ -61,6 +61,23 @@ public struct Vault: Sendable {
         }
     }
 
+    /// Coordinate the entire check and write, including other files consulted for card ownership.
+    func coordinated<T>(_ operation: () throws -> T) throws -> T {
+        var failure: NSError?
+        var result: Result<T, Error>?
+        NSFileCoordinator().coordinate(writingItemAt: root, options: [], error: &failure) { location in
+            result = Result {
+                guard location.standardizedFileURL == root.standardizedFileURL else {
+                    throw OpenError.missingVaultFile
+                }
+                return try operation()
+            }
+        }
+        if let failure { throw failure }
+        guard let result else { throw OpenError.missingVaultFile }
+        return try result.get()
+    }
+
     // MARK: Sets
 
     public func setFile(named name: String) -> URL { setsFolder.appending(path: "\(name).json") }
@@ -100,18 +117,20 @@ public struct Vault: Sendable {
 
     /// Check the entire library before committing any generated IDs.
     public func readSets() throws -> [Entry] {
-        var entries: [Entry] = []
-        var pending: [Int] = []
-        var owners: [CardID: String] = [:]
-        try scanSets(owners: &owners) { name, decoded in
-            if decoded.assignedIDs { pending.append(entries.count) }
-            entries.append(Entry(id: name, set: decoded.set))
+        try coordinated {
+            var entries: [Entry] = []
+            var pending: [Int] = []
+            var owners: [CardID: String] = [:]
+            try scanSets(owners: &owners) { name, decoded in
+                if decoded.assignedIDs { pending.append(entries.count) }
+                entries.append(Entry(id: name, set: decoded.set))
+            }
+            for index in pending {
+                let entry = entries[index]
+                try storeSet(entry.set, named: entry.id)
+            }
+            return entries
         }
-        for index in pending {
-            let entry = entries[index]
-            try writeSet(entry.set, named: entry.id)
-        }
-        return entries
     }
 
     private func scanSets(owners: inout [CardID: String], excluding original: Entry? = nil,
@@ -141,46 +160,50 @@ public struct Vault: Sendable {
 
     /// Recheck the disk copy before saving. A cloud sync may have replaced it during editing.
     public func save(_ set: CardSet, replacing original: Entry?) throws -> Entry {
-        try validateHeader()
-        let name = original?.id ?? UUID().uuidString.lowercased()
-        let data = SetFile.encode(set)
-        let validated = try SetFile.decode(data).set
-        var owners: [CardID: String] = [:]
-        for card in validated.cards { owners[card.id] = name }
-        try scanSets(owners: &owners, excluding: original) { _, _ in }
-        if !FileManager.default.fileExists(atPath: setsFolder.path(percentEncoded: false)) {
-            try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: false)
+        try coordinated {
+            try validateHeader()
+            let name = original?.id ?? UUID().uuidString.lowercased()
+            let data = SetFile.encode(set)
+            let validated = try SetFile.decode(data).set
+            var owners: [CardID: String] = [:]
+            for card in validated.cards { owners[card.id] = name }
+            try scanSets(owners: &owners, excluding: original) { _, _ in }
+            if !FileManager.default.fileExists(atPath: setsFolder.path(percentEncoded: false)) {
+                try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: false)
+            }
+            try data.write(to: setFile(named: name), options: original == nil ? .withoutOverwriting : .atomic)
+            return Entry(id: name, set: validated)
         }
-        try data.write(to: setFile(named: name), options: original == nil ? .withoutOverwriting : .atomic)
-        return Entry(id: name, set: validated)
     }
 
     /// The pre-deletion snapshot is independent of today's daily backup.
     public func delete(_ entry: Entry, settings: ReviewSettings) throws -> ReviewSettings {
-        guard try readSettings() == settings else { throw SettingsError.changed }
-        var owners: [CardID: String] = [:]
-        try scanSets(owners: &owners, excluding: entry) { _, _ in }
-        let snapshot = try snapshot(at: .now, calendar: .current, beforeDeletion: true)
-        let file = setFile(named: entry.id)
-        let archived = snapshot.appending(path: "sets").appending(path: file.lastPathComponent)
-        let copy = try Data(contentsOf: archived)
-        guard try SetFile.decode(copy).set == entry.set else { throw LibraryError.changed(entry.id) }
-        var next = settings
-        next.included.remove(entry.id)
-        next.sorting.remove(entry.id)
-        // Claim the file before comparing bytes, so a concurrent replacement cannot be removed.
-        let manager = FileManager.default
-        let pending = setsFolder.appending(path: ".\(UUID().uuidString).deleting")
-        try manager.moveItem(at: file, to: pending)
-        do {
-            guard try Data(contentsOf: pending) == copy else { throw LibraryError.changed(entry.id) }
-            try saveSettings(next, replacing: settings)
-        } catch {
-            try manager.moveItem(at: pending, to: file)
-            throw error
+        try coordinated {
+            guard try readSettings() == settings else { throw SettingsError.changed }
+            var owners: [CardID: String] = [:]
+            try scanSets(owners: &owners, excluding: entry) { _, _ in }
+            let snapshot = try snapshot(at: .now, calendar: .current, beforeDeletion: true)
+            let file = setFile(named: entry.id)
+            let archived = snapshot.appending(path: "sets").appending(path: file.lastPathComponent)
+            let copy = try Data(contentsOf: archived)
+            guard try SetFile.decode(copy).set == entry.set else { throw LibraryError.changed(entry.id) }
+            var next = settings
+            next.included.remove(entry.id)
+            next.sorting.remove(entry.id)
+            // Claim the file before comparing bytes, so a concurrent replacement cannot be removed.
+            let manager = FileManager.default
+            let pending = setsFolder.appending(path: ".\(UUID().uuidString).deleting")
+            try manager.moveItem(at: file, to: pending)
+            do {
+                guard try Data(contentsOf: pending) == copy else { throw LibraryError.changed(entry.id) }
+                try writeSettings(next, replacing: settings)
+            } catch {
+                try manager.moveItem(at: pending, to: file)
+                throw error
+            }
+            try manager.removeItem(at: pending)
+            return next
         }
-        try manager.removeItem(at: pending)
-        return next
     }
 
     private func decodeSet(named name: String) throws -> SetFile.Decoded {
@@ -189,12 +212,18 @@ public struct Vault: Sendable {
 
     /// Reads a set. Cards without an id get one, and the file is written back with the ids.
     public func readSet(named name: String) throws -> CardSet {
-        let decoded = try decodeSet(named: name)
-        if decoded.assignedIDs { try writeSet(decoded.set, named: name) }
-        return decoded.set
+        try coordinated {
+            let decoded = try decodeSet(named: name)
+            if decoded.assignedIDs { try storeSet(decoded.set, named: name) }
+            return decoded.set
+        }
     }
 
     public func writeSet(_ set: CardSet, named name: String) throws {
+        try coordinated { try storeSet(set, named: name) }
+    }
+
+    private func storeSet(_ set: CardSet, named name: String) throws {
         try SetFile.encode(set).write(to: setFile(named: name), options: .atomic)
     }
 
@@ -202,28 +231,30 @@ public struct Vault: Sendable {
 
     /// Appends one event to this device's log. Never touches another device's log.
     public func append(_ event: ProgressEvent) throws {
-        try validateHeader()
-        let fileManager = FileManager.default
-        let path = ownLog.path(percentEncoded: false)
-        if !fileManager.fileExists(atPath: path) {
-            if !fileManager.fileExists(atPath: progressFolder.path(percentEncoded: false)) {
-                try fileManager.createDirectory(at: progressFolder, withIntermediateDirectories: false)
+        try coordinated {
+            try validateHeader()
+            let fileManager = FileManager.default
+            let path = ownLog.path(percentEncoded: false)
+            if !fileManager.fileExists(atPath: path) {
+                if !fileManager.fileExists(atPath: progressFolder.path(percentEncoded: false)) {
+                    try fileManager.createDirectory(at: progressFolder, withIntermediateDirectories: false)
+                }
+                fileManager.createFile(atPath: path, contents: nil)
             }
-            fileManager.createFile(atPath: path, contents: nil)
-        }
-        let handle = try FileHandle(forUpdating: ownLog)
-        defer { try? handle.close() }
+            let handle = try FileHandle(forUpdating: ownLog)
+            defer { try? handle.close() }
 
-        var line = ProgressLog.line(for: event)
-        let end = try handle.seekToEnd()
-        if end > 0 {
-            try handle.seek(toOffset: end - 1)
-            if try handle.read(upToCount: 1) != Data([UInt8(ascii: "\n")]) {
-                // An earlier write was cut off. Start a new line so this event stays readable.
-                line.insert(UInt8(ascii: "\n"), at: 0)
+            var line = ProgressLog.line(for: event)
+            let end = try handle.seekToEnd()
+            if end > 0 {
+                try handle.seek(toOffset: end - 1)
+                if try handle.read(upToCount: 1) != Data([UInt8(ascii: "\n")]) {
+                    // An earlier write was cut off. Start a new line so this event stays readable.
+                    line.insert(UInt8(ascii: "\n"), at: 0)
+                }
             }
+            try handle.write(contentsOf: line)
         }
-        try handle.write(contentsOf: line)
     }
 
     /// Every device's events, merged. See "Reading and merging" in docs/format.md.

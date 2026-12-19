@@ -59,6 +59,10 @@ extension Vault {
     public func readSettings() throws -> ReviewSettings { try decodeSettings(validateHeader()) }
 
     public func saveSettings(_ settings: ReviewSettings, replacing original: ReviewSettings) throws {
+        try coordinated { try writeSettings(settings, replacing: original) }
+    }
+
+    func writeSettings(_ settings: ReviewSettings, replacing original: ReviewSettings) throws {
         var header = try validateHeader()
         guard try decodeSettings(header) == original else { throw SettingsError.changed }
         guard settings.valid else { throw SettingsError.invalid }

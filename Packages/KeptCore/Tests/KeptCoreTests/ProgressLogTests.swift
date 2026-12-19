@@ -83,6 +83,44 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         return try Vault(creating: root, device: device(id))
     }
 
+    @Test func concurrentEditorsCannotBothReplaceTheSameSet() async throws {
+        let vault = try makeVault()
+        let cards = (0..<300).map { Card(id: .random(), front: "Word \($0)", back: "Definition") }
+        let original = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let winners = try await withThrowingTaskGroup(of: String?.self) { group in
+            for index in 0..<8 {
+                group.addTask {
+                    let editor = try Vault(opening: vault.root, device: device("editor-\(index)"))
+                    var draft = original.set
+                    draft.title = "Edit \(index)"
+                    do { return try editor.save(draft, replacing: original).set.title }
+                    catch Vault.LibraryError.changed(let name) where name == original.id { return nil }
+                }
+            }
+            var saved: [String] = []
+            for try await title in group { if let title { saved.append(title) } }
+            return saved
+        }
+        let final = try vault.readSet(named: original.id)
+        #expect(winners == [final.title])
+    }
+
+    @Test func concurrentSettingsEditsRejectStaleSnapshots() async throws {
+        let vault = try makeVault()
+        let saved = try await withThrowingTaskGroup(of: Int.self) { group in
+            for limit in 1...12 {
+                group.addTask {
+                    var next = ReviewSettings()
+                    next.reviews = limit
+                    do { try vault.saveSettings(next, replacing: ReviewSettings()); return 1 }
+                    catch Vault.SettingsError.changed { return 0 }
+                }
+            }
+            return try await group.reduce(0, +)
+        }
+        #expect(saved == 1)
+    }
+
     @Test func createsLayoutAndReopens() throws {
         let vault = try makeVault()
         for folder in ["sets", "progress", "media", "backups"] {
