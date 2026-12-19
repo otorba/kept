@@ -200,4 +200,23 @@ import Testing
         #expect(other.stats(for: entry, at: .now).counts == [.new: 1, .familiar: 1])
         #expect(try other.vault.readProgress().count == 3)
     }
+
+    @Test func refreshReplaysExternalChangesAndDetectsFileRemoval() async throws {
+        let library = try await makeLibrary()
+        let other = try Vault(opening: library.vault.root, device: DeviceID("phone")!)
+        let card = Card(id: .random(), front: "Q", back: "A")
+        let entry = try other.save(CardSet(title: "Words", kind: .general, cards: [card]), replacing: nil)
+        var settings = ReviewSettings()
+        settings.include(entry.id, true)
+        try other.saveSettings(settings, replacing: ReviewSettings())
+        #expect(try await library.refresh())
+        #expect(library.reviewPlan().cards == [card])
+        try other.append(.init(at: .now, card: card.id, kind: .aside))
+        let changedSets = try await library.refresh()
+        #expect(!changedSets)
+        #expect(library.reviewPlan().cards.isEmpty)
+        try FileManager.default.moveItem(at: other.setFile(named: entry.id), to: other.root.appending(path: "moved.json"))
+        #expect(try await library.refresh())
+        #expect(library.entries.isEmpty)
+    }
 }

@@ -16,6 +16,7 @@ struct LibraryView: View {
     }
     @State private var session: Session?
     @State private var query = ""
+    @State private var refreshError: String?
 
     var body: some View {
         switch session {
@@ -42,6 +43,23 @@ struct LibraryView: View {
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 browser(library.reviewPlan(at: context.date))
             }
+            .task(id: !editing && (page == .library || page == .review)) {
+                guard !editing && (page == .library || page == .review) else { return }
+                do {
+                    while !Task.isCancelled {
+                        if try await library.refresh(), let id = selection?.id {
+                            selection = library.entries.first { $0.id == id }
+                        }
+                        try await Task.sleep(for: .seconds(4))
+                    }
+                } catch {
+                    if !Task.isCancelled { refreshError = error.localizedDescription }
+                }
+            }
+            .disabled(refreshError != nil)
+            .alert("Reopen the vault", isPresented: Binding(get: { refreshError != nil }, set: { _ in })) {
+                Button("OK", action: close)
+            } message: { Text(refreshError ?? "") }
         }
     }
 

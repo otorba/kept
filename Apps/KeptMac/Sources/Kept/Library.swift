@@ -22,6 +22,9 @@ struct SetStats {
 @MainActor @Observable
 final class Library {
     let vault: Vault
+    @ObservationIgnored private var revision = 0
+    @ObservationIgnored private var writes = 0
+    @ObservationIgnored private var files: VaultFiles
     private(set) var entries: [Vault.Entry]
     private(set) var progress: StudyProgress
     private(set) var settings: ReviewSettings
@@ -30,7 +33,8 @@ final class Library {
     var aside: SetAside { progress.aside }
     var bestTimes: [String: Int] { progress.bestTimes }
 
-    private init(vault: Vault, entries: [Vault.Entry], settings: ReviewSettings, progress: StudyProgress) {
+    private init(vault: Vault, entries: [Vault.Entry], settings: ReviewSettings, progress: StudyProgress, files: VaultFiles) {
+        self.files = files
         self.vault = vault
         self.entries = entries
         self.settings = settings
@@ -54,10 +58,45 @@ final class Library {
         } else {
             vault = try Vault(opening: folder, device: device)
         }
+        let files = try VaultFiles(vault)
         let settings = try vault.readSettings()
         let entries = try vault.readSets()
         let progress = try StudyProgress(events: vault.readProgress(), scheduler: settings.scheduler)
-        return await Library(vault: vault, entries: entries, settings: settings, progress: progress)
+        return await Library(vault: vault, entries: entries, settings: settings, progress: progress, files: files)
+    }
+
+    /// Rebuild only the parts that changed. Never install a snapshot taken across a local write.
+    func refresh() async throws -> Bool {
+        let version = revision
+        guard writes == 0 else { return false }
+        let vault = vault
+        let before = files
+        let previous = settings
+        let changes = try await Task.detached {
+            let after = try VaultFiles(vault)
+            let settings = after.header == before.header ? previous : try vault.readSettings()
+            let entries = after.sets == before.sets ? nil : try vault.readSets()
+            let progress = after.logs == before.logs && settings.target == previous.target ? nil :
+                try StudyProgress(events: vault.readProgress(), scheduler: settings.scheduler)
+            return (after, settings, entries, progress)
+        }.value
+        try Task.checkCancellation()
+        guard writes == 0, version == revision else { return false }
+        files = changes.0
+        if settings != changes.1 { settings = changes.1 }
+        if let updated = changes.2 { entries = updated }
+        if let updated = changes.3 { progress = updated }
+        return changes.2 != nil
+    }
+
+    private func write<T: Sendable>(_ action: @escaping @Sendable (Vault) throws -> T) async throws -> T {
+        writes += 1
+        defer {
+            revision += 1
+            writes -= 1
+        }
+        let vault = vault
+        return try await Task.detached { try action(vault) }.value
     }
 
     func configure(_ entry: Vault.Entry, include: Bool, sort: Bool = false) async throws {
@@ -68,15 +107,14 @@ final class Library {
     }
 
     func update(_ next: ReviewSettings) async throws {
-        let vault = vault
         let previous = settings
         guard next != previous else { return }
-        let rebuilt = try await Task.detached {
+        let rebuilt = try await write { vault in
             let progress = next.target == previous.target ? nil :
                 try StudyProgress(events: vault.readProgress(), scheduler: next.scheduler)
             try vault.saveSettings(next, replacing: previous)
             return progress
-        }.value
+        }
         if let rebuilt { progress = rebuilt }
         settings = next
     }
@@ -86,8 +124,7 @@ final class Library {
     }
 
     func save(_ set: CardSet, replacing original: Vault.Entry?) async throws -> Vault.Entry {
-        let vault = vault
-        let saved = try await Task.detached { try vault.save(set, replacing: original) }.value
+        let saved = try await write { try $0.save(set, replacing: original) }
         if let index = entries.firstIndex(where: { $0.id == saved.id }) {
             entries[index] = saved
         } else {
@@ -102,8 +139,7 @@ final class Library {
     }
 
     func record(_ event: ProgressEvent) async throws {
-        let vault = vault
-        try await Task.detached { try vault.append(event) }.value
+        try await write { try $0.append(event) }
         progress.apply(event, scheduler: scheduler)
     }
 
