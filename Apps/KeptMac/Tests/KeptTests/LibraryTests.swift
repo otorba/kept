@@ -102,6 +102,50 @@ import Testing
         #expect(library.entries.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func vocabularyRequiresRecallAfterRecognition(automatic: Bool) async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("one,1\ntwo,2")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        try await library.configure(entry, include: true)
+        for card in cards {
+            try await library.record(.init(at: .now - 3600, card: card.id, kind: .review(.again)))
+        }
+        let plan = library.reviewPlan()
+        let report = ReviewSummary(plan: plan, entries: library.entries)
+        let session = automatic
+            ? Practice(library: library, cards: plan.cards, title: "Review", vocabulary: false, mode: .learn, review: report)
+            : Practice(library: library, entry: entry, mode: .learn)
+        for _ in cards {
+            let card = try #require(session.current)
+            #expect(session.options.contains(card.front))
+            session.check(card.front)
+            try await session.advance()
+        }
+        #expect(try library.vault.readProgress().count == 2)
+        #expect(report.correct == 0)
+        let missed = try #require(session.current)
+        #expect(session.options.isEmpty)
+        session.check("")
+        try await session.advance()
+        let other = try #require(session.current)
+        #expect(other != missed)
+        session.check(other.front)
+        try await session.advance()
+        #expect(session.current == missed)
+        session.check(missed.front)
+        try await session.advance()
+        #expect(session.current == nil)
+        let events = try library.vault.readProgress()
+        #expect(events.map(\.event.kind) == [.review(.again), .review(.again), .review(.again), .review(.good)])
+        #expect(library.schedules[missed.id]?.phase == .learning(step: 0))
+        #expect(library.schedules[other.id]?.phase == .learning(step: 1))
+        if automatic {
+            #expect(report.correct == 1)
+            #expect(report.missed == [missed])
+        }
+    }
+
     @Test func practiceOnlySchedulesTheFirstAnswer() async throws {
         let library = try await makeLibrary()
         let cards = [Card(id: .random(), front: "one", back: "1"), Card(id: .random(), front: "two", back: "2")]

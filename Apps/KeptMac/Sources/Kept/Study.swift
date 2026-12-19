@@ -28,6 +28,7 @@ final class Practice {
     private var index = 0
     private var next: [Card] = []
     private var typing: Set<CardID> = []
+    private var graded: Set<CardID> = []
     private(set) var known = 0
     private(set) var round = 1
     private(set) var options: [String] = []
@@ -58,6 +59,15 @@ final class Practice {
     var typingCount: Int { typing.count }
     var choiceCount: Int { cards.count - index + next.count - unseen - typingCount }
 
+    private func isVocabulary(_ card: Card) -> Bool {
+        review?.vocabulary.contains(card.id) ?? vocabulary
+    }
+
+    var movesToTyping: Bool {
+        guard let current else { return false }
+        return !options.isEmpty && (review == nil || isVocabulary(current))
+    }
+
     private func prepare() {
         response = nil
         correct = false
@@ -78,7 +88,7 @@ final class Practice {
         answeredAt = .now
         response = text
         correct = options.isEmpty
-            ? current.accepts(text, vocabulary: review?.vocabulary.contains(current.id) ?? vocabulary, allowTypo: mode == .write && review == nil)
+            ? current.accepts(text, vocabulary: isVocabulary(current), allowTypo: mode == .write && review == nil)
             : current.front == text
     }
 
@@ -87,11 +97,12 @@ final class Practice {
         saving = true
         defer { saving = false }
         let passed = correct || override
-        // Every active card appears exactly once in the first round.
+        // A vocabulary choice can reveal a miss, but only typing can earn Good.
+        let needsRecall = passed && movesToTyping
         let event: ProgressEvent?
         if setAside {
             event = .init(at: .now, card: current.id, kind: .aside)
-        } else if round == 1 {
+        } else if !graded.contains(current.id) && !(needsRecall && isVocabulary(current)) {
             event = library.gradeEvent(current.id, passed ? .good : .again, at: answeredAt)
         } else {
             event = nil
@@ -103,10 +114,11 @@ final class Practice {
         if event?.kind == .aside {
             typing.remove(current.id)
             bank.remove(current.id)
-        } else if passed && (options.isEmpty || review != nil) {
+        } else if passed && !needsRecall {
             known += 1
             typing.remove(current.id)
         } else {
+            if event != nil { graded.insert(current.id) }
             if passed { typing.insert(current.id) }
             next.append(current)
         }

@@ -30,7 +30,8 @@ the fuzz is seeded from the card id and the event's `at`.
 | Mode | Review event |
 |---|---|
 | Flashcards | the grade the user taps |
-| Learn | the first answer to each card in a session: correct = Good, wrong = Again. Later rounds of the same card in that session move it through Choice and Typing only. |
+| Learn and automatic Review, vocabulary | A correct choice leads to typing without a grade. The first miss (choice or typing) gives Again. A correct typed answer with no prior miss gives Good. Retries never change this grade. Leaving after a correct choice alone leaves the schedule unchanged. |
+| Learn and automatic Review, general | The first answer to each card in a session gives Good if correct and Again otherwise. Later rounds are practice only. |
 | Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. "I was right" turns Again into Good before it is written. |
 | Match, Test | none. A Test does not change the schedule (AGENTS.md). Match has no per-card answer. |
 

@@ -68,9 +68,11 @@ this device's progress log. Escape ends a session early.
 **Set aside** skips the card until its return date. The **Set aside** tab on the set
 lets you restore cards without losing their schedules.
 
-**Learn** moves from choices to typing. **Write** lets you correct a grading
-mistake before continuing. Only the first answer per card in each session
-changes its schedule. **Match** records your best time. **Test** scores up to
+In **Learn** and **Automatic** Review, a correct vocabulary choice leads to typing.
+Recall the word without a miss to earn Good. A miss at either stage earns Again,
+even if you get the retry right. Leaving after a correct choice alone gives no grade.
+General cards keep their first answer. **Write** lets you correct a grading
+mistake before continuing. **Match** records your best time. **Test** scores up to
 ten questions. Match and Test leave the Review schedule unchanged.
 
 For small sets Kept offers fewer choices or pairs and switches to typing when

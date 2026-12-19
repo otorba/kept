@@ -144,7 +144,7 @@ struct PracticeView: View {
             if let example = card.example { Text(example).italic().foregroundStyle(Palette.textSecondary) }
             adaptiveStack {
                 if !session.correct { Text("The card comes back later in this session.") }
-                else if !session.options.isEmpty && session.review == nil { Text("The card moves to Typing.") }
+                else if session.movesToTyping { Text("The card moves to Typing.") }
                 if !compact { Spacer() }
                 HStack(spacing: 12) {
                     if session.mode == .write && !session.correct {
