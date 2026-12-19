@@ -26,6 +26,7 @@ final class Library {
     @ObservationIgnored private var writes = 0
     @ObservationIgnored private var backupDay: Date?
     @ObservationIgnored private var reminderDay: Date?
+    @ObservationIgnored var reminders = Reminders.system
     @ObservationIgnored private var files: VaultFiles
     private(set) var entries: [Vault.Entry]
     private(set) var progress: StudyProgress
@@ -114,7 +115,11 @@ final class Library {
         }.value
         try Task.checkCancellation()
         guard writes == 0, version == revision else { return false }
-        if settings != changes.1 || changes.2 != nil || changes.3 != nil { reminderDay = nil }
+        if settings != changes.1 || changes.2 != nil || changes.3 != nil {
+            revision += 1
+            reminderDay = nil
+        }
+        if settings.reminder && !changes.1.reminder { reminders?.cancel() }
         files = changes.0
         if settings != changes.1 { settings = changes.1 }
         if let updated = changes.2 { entries = updated }
@@ -124,15 +129,29 @@ final class Library {
 
     func maintain(at now: Date = .now) async throws {
         let today = Calendar.current.startOfDay(for: now)
+        var backupError: Error?
         if settings.backupsEnabled, !entries.isEmpty, backupDay != today {
             let vault = vault
-            backupDay = today
-            try await Task.detached { try vault.backUp(at: now) }.value
+            do {
+                try await Task.detached { try vault.backUp(at: now) }.value
+                backupDay = today
+            } catch { backupError = error }
         }
-        if reminderDay != today {
-            reminderDay = today
-            try await Reminders.schedule(settings: settings, entries: entries, progress: progress, now: now)
+        try Task.checkCancellation()
+        if reminderDay != today, let reminders {
+            let version = revision
+            try await reminders.schedule(settings: settings, entries: entries, progress: progress, now: now) {
+                self.revision == version
+            }
+            if version == revision { reminderDay = today }
         }
+        if let backupError { throw backupError }
+    }
+
+    func stopReminders() {
+        revision += 1
+        reminders?.cancel()
+        reminders = nil
     }
 
     private func write<T: Sendable>(_ action: @escaping @Sendable (Vault) throws -> T) async throws -> T {
@@ -163,6 +182,7 @@ final class Library {
             return progress
         }
         if let rebuilt { progress = rebuilt }
+        if settings.reminder && !next.reminder { reminders?.cancel() }
         settings = next
     }
 

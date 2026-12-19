@@ -2,7 +2,21 @@ import Foundation
 import KeptCore
 import UserNotifications
 
-enum Reminders {
+@MainActor struct Reminders {
+    let authorized: () async -> Bool
+    let remove: ([String]) -> Void
+    let add: (UNNotificationRequest) async throws -> Void
+
+    static var system: Self? {
+        guard Bundle.main.bundleIdentifier != nil else { return nil }
+        let center = UNUserNotificationCenter.current()
+        return Self(
+            authorized: { await center.notificationSettings().authorizationStatus == .authorized },
+            remove: { center.removePendingNotificationRequests(withIdentifiers: $0) },
+            add: { try await center.add($0) }
+        )
+    }
+
     enum Failure: LocalizedError {
         case bundle, denied
 
@@ -21,17 +35,20 @@ enum Reminders {
         }
     }
 
+    private static let ids = (0..<7).map { "kept.review.\($0)" }
+
+    func cancel() { remove(Self.ids) }
+
     /// Plan only days with work in the current snapshot. Recheck after changes and on a new day.
-    static func schedule(settings: ReviewSettings, entries: [Vault.Entry], progress: StudyProgress,
-                         now: Date, calendar: Calendar = .current) async throws {
-        guard Bundle.main.bundleIdentifier != nil else { return }
-        let center = UNUserNotificationCenter.current()
-        let ids = (0..<7).map { "kept.review.\($0)" }
-        center.removePendingNotificationRequests(withIdentifiers: ids)
-        guard settings.reminder, await center.notificationSettings().authorizationStatus == .authorized else { return }
+    func schedule(settings: ReviewSettings, entries: [Vault.Entry], progress: StudyProgress,
+                  now: Date, calendar: Calendar = .current, isCurrent: () -> Bool) async throws {
+        cancel()
+        guard settings.reminder, await authorized() else { return }
         let hour = settings.minuteOfDay / 60
         let minute = settings.minuteOfDay % 60
-        for day in ids.indices {
+        for day in Self.ids.indices {
+            guard isCurrent() else { return }
+            try Task.checkCancellation()
             guard let date = calendar.date(byAdding: .day, value: day, to: now),
                   let time = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: date), time > now,
                   !progress.plan(entries: entries, settings: settings, at: time, calendar: calendar).cards.isEmpty
@@ -41,7 +58,7 @@ enum Reminders {
             content.body = "Your cards are ready for review."
             let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: time)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-            try await center.add(UNNotificationRequest(identifier: ids[day], content: content, trigger: trigger))
+            try await add(UNNotificationRequest(identifier: Self.ids[day], content: content, trigger: trigger))
         }
     }
 }

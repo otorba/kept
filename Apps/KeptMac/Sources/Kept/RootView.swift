@@ -35,6 +35,7 @@ final class VaultSession {
         reconnecting = nil
         defaults.removeObject(forKey: key)
         backupsRoot = nil
+        library?.stopReminders()
         library = nil
         access?.stopAccessingSecurityScopedResource()
         access = nil
@@ -99,6 +100,7 @@ final class VaultSession {
 
     private func remember(_ loaded: Library) {
         reconnecting = nil
+        library?.stopReminders()
         library = loaded
         do {
             let data = try loaded.vault.root.bookmarkData()

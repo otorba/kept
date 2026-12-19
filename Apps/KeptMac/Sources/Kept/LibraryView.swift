@@ -49,15 +49,22 @@ struct LibraryView: View {
             }
             .task(id: browsing) {
                 guard browsing else { return }
+                var lastFailure: String?
                 while !Task.isCancelled {
                     do {
                         if try await library.refresh(), let id = selection?.id {
                             selection = library.entries.first { $0.id == id }
                         }
                         refreshError = nil
-                        do { try await library.maintain() }
-                        catch {
-                            if !Task.isCancelled { maintenanceError = error.localizedDescription }
+                        do {
+                            try await library.maintain()
+                            lastFailure = nil
+                        } catch {
+                            guard !Task.isCancelled else { return }
+                            if lastFailure != error.localizedDescription {
+                                lastFailure = error.localizedDescription
+                                maintenanceError = lastFailure
+                            }
                         }
                     } catch {
                         guard !Task.isCancelled else { return }

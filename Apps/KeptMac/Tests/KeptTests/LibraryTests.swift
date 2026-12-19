@@ -1,6 +1,7 @@
 import Foundation
 import KeptCore
 import Testing
+import UserNotifications
 @testable import Kept
 
 @Suite @MainActor struct LibraryTests {
@@ -8,6 +9,79 @@ import Testing
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         return try await Library.load(folder, creating: true, device: DeviceID("mac")!)
+    }
+
+    private func reminderLibrary() async throws -> Library {
+        let library = try await makeLibrary()
+        let card = Card(id: .random(), front: "Q", back: "A")
+        let entry = try await library.save(CardSet(title: "Words", kind: .general, cards: [card]), replacing: nil)
+        var settings = library.settings
+        settings.reminder = true
+        settings.include(entry.id, true)
+        try await library.update(settings)
+        return library
+    }
+
+    @Test func failedBackupDoesNotBlockRemindersAndRetriesThatDay() async throws {
+        let library = try await reminderLibrary()
+        let backups = library.vault.backupsFolder
+        let now = Calendar.current.startOfDay(for: .now)
+        var added = 0
+        library.reminders = Reminders(authorized: { true }, remove: { _ in }, add: { _ in added += 1 })
+        let moved = library.vault.root.appending(path: "offline")
+        try FileManager.default.moveItem(at: backups, to: moved)
+        try Data().write(to: URL(fileURLWithPath: backups.path, isDirectory: false))
+        await #expect(throws: CocoaError.self) { try await library.maintain(at: now) }
+        #expect(added == 7)
+        try FileManager.default.removeItem(at: backups)
+        try FileManager.default.moveItem(at: moved, to: backups)
+        try await library.maintain(at: now + 60)
+        #expect(try Vault.backups(in: library.vault.root).count == 1)
+        #expect(added == 7)
+    }
+
+    @Test func failedReminderRetriesThenDisablingCancelsImmediately() async throws {
+        let library = try await reminderLibrary()
+        let now = Calendar.current.startOfDay(for: .now)
+        var pending: [String: UNNotificationRequest] = [:]
+        var attempts = 0
+        library.reminders = Reminders(authorized: { true }, remove: { ids in
+            for id in ids { pending[id] = nil }
+        }, add: { request in
+            attempts += 1
+            if attempts == 2 { throw CocoaError(.fileWriteUnknown) }
+            pending[request.identifier] = request
+        })
+        await #expect(throws: CocoaError.self) { try await library.maintain(at: now) }
+        try await library.maintain(at: now + 60)
+        #expect(pending.count == 7)
+        let trigger = pending["kept.review.0"]?.trigger as? UNCalendarNotificationTrigger
+        #expect(trigger?.dateComponents.hour == 8)
+        #expect(trigger?.dateComponents.minute == 30)
+        #expect(trigger?.repeats == false)
+        try await library.maintain(at: now + 120)
+        #expect(attempts == 9)
+        var settings = library.settings
+        settings.reminder = false
+        try await library.update(settings)
+        #expect(pending.isEmpty)
+    }
+
+    @Test func closingDuringAuthorizationCannotLeaveRemindersBehind() async throws {
+        let library = try await reminderLibrary()
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let session = VaultSession(defaults: defaults)
+        await session.open(library.vault.root, creating: false)
+        let active = try #require(session.library)
+        var pending: Set<String> = ["kept.review.0", "unrelated"]
+        active.reminders = Reminders(authorized: {
+            session.close()
+            return true
+        }, remove: { pending.subtract($0) }, add: { pending.insert($0.identifier) })
+        try await active.maintain()
+        #expect(pending == ["unrelated"])
     }
 
     @Test func deviceIDSurvivesRelaunch() throws {
