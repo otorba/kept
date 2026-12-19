@@ -17,11 +17,11 @@
             productRefGroup = 101010101010101010101004;
             projectDirPath = "";
             projectRoot = "";
-            targets = (101010101010101010101005);
+            targets = (101010101010101010101005, 202020202020202020202001);
         };
         101010101010101010101002 = { isa = XCConfigurationList; buildConfigurations = (101010101010101010101010, 101010101010101010101011); defaultConfigurationName = Release; };
-        101010101010101010101003 = { isa = PBXGroup; children = (101010101010101010101018, 101010101010101010101006, 101010101010101010101007, 101010101010101010101004); sourceTree = "<group>"; };
-        101010101010101010101004 = { isa = PBXGroup; children = (101010101010101010101008); name = Products; sourceTree = "<group>"; };
+        101010101010101010101003 = { isa = PBXGroup; children = (101010101010101010101018, 101010101010101010101006, 101010101010101010101007, 202020202020202020202002, 101010101010101010101004); sourceTree = "<group>"; };
+        101010101010101010101004 = { isa = PBXGroup; children = (101010101010101010101008, 202020202020202020202003); name = Products; sourceTree = "<group>"; };
         101010101010101010101005 = {
             isa = PBXNativeTarget;
             buildConfigurationList = 101010101010101010101009;
@@ -36,17 +36,16 @@
             productType = "com.apple.product-type.application";
         };
         101010101010101010101006 = { isa = PBXFileSystemSynchronizedRootGroup; path = Kept; sourceTree = "<group>"; };
-        101010101010101010101007 = { isa = PBXFileSystemSynchronizedRootGroup; exceptions = (101010101010101010101017); path = ../KeptMac/Sources/Kept; sourceTree = "<group>"; };
+        101010101010101010101007 = { isa = PBXFileSystemSynchronizedRootGroup; path = ../KeptMac/Sources/Kept; sourceTree = "<group>"; };
         101010101010101010101008 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Kept.app; sourceTree = BUILT_PRODUCTS_DIR; };
         101010101010101010101009 = { isa = XCConfigurationList; buildConfigurations = (101010101010101010101012, 101010101010101010101013); defaultConfigurationName = Release; };
-        101010101010101010101010 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; }; };
+        101010101010101010101010 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; }; };
         101010101010101010101011 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SWIFT_COMPILATION_MODE = wholemodule; }; };
         101010101010101010101012 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 101010101010101010101018; buildSettings = {}; };
         101010101010101010101013 = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 101010101010101010101018; buildSettings = {}; };
         101010101010101010101014 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         101010101010101010101015 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (101010101010101010101024, 101010101010101010101025); runOnlyForDeploymentPostprocessing = 0; };
         101010101010101010101016 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-        101010101010101010101017 = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (KeptApp.swift, WelcomeView.swift, VaultView.swift); target = 101010101010101010101005; };
         101010101010101010101018 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Kept.xcconfig; sourceTree = SOURCE_ROOT; };
         101010101010101010101020 = { isa = XCLocalSwiftPackageReference; relativePath = ../../Packages/KeptCore; };
         101010101010101010101021 = { isa = XCLocalSwiftPackageReference; relativePath = ../../Packages/KeptUI; };
@@ -54,6 +53,24 @@
         101010101010101010101023 = { isa = XCSwiftPackageProductDependency; package = 101010101010101010101021; productName = KeptUI; };
         101010101010101010101024 = { isa = PBXBuildFile; productRef = 101010101010101010101022; };
         101010101010101010101025 = { isa = PBXBuildFile; productRef = 101010101010101010101023; };
+        202020202020202020202001 = {
+            isa = PBXNativeTarget;
+            name = KeptUITests;
+            buildConfigurationList = 202020202020202020202004;
+            buildPhases = (202020202020202020202007);
+            dependencies = (202020202020202020202008);
+            fileSystemSynchronizedGroups = (202020202020202020202002);
+            productReference = 202020202020202020202003;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        202020202020202020202002 = { isa = PBXFileSystemSynchronizedRootGroup; path = KeptUITests; sourceTree = "<group>"; };
+        202020202020202020202003 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = KeptUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        202020202020202020202004 = { isa = XCConfigurationList; buildConfigurations = (202020202020202020202005, 202020202020202020202006); defaultConfigurationName = Release; };
+        202020202020202020202005 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_NAME = KeptUITests; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = app.kept.UITests; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = Kept; IPHONEOS_DEPLOYMENT_TARGET = 27.0; MACOSX_DEPLOYMENT_TARGET = 27.0; }; };
+        202020202020202020202006 = { isa = XCBuildConfiguration; name = Release; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_NAME = KeptUITests; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = app.kept.UITests; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"; SWIFT_VERSION = 6.0; TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = Kept; IPHONEOS_DEPLOYMENT_TARGET = 27.0; MACOSX_DEPLOYMENT_TARGET = 27.0; }; };
+        202020202020202020202007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        202020202020202020202008 = { isa = PBXTargetDependency; target = 101010101010101010101005; targetProxy = 202020202020202020202009; };
+        202020202020202020202009 = { isa = PBXContainerItemProxy; containerPortal = 101010101010101010101001; proxyType = 1; remoteGlobalIDString = 101010101010101010101005; remoteInfo = Kept; };
     };
     rootObject = 101010101010101010101001;
 }

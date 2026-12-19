@@ -66,6 +66,12 @@ private struct PhoneRoot: View {
             }
         }
         .fileAlert($error)
+        #if DEBUG
+        .task {
+            do { if let testLibrary = try await Library.uiTestVault() { library = testLibrary } }
+            catch { self.error = error.localizedDescription }
+        }
+        #endif
     }
 
     private func option(_ title: String, detail: String, create: Bool) -> some View {

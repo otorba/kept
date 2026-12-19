@@ -67,6 +67,19 @@ final class Library {
         return await Library(vault: vault, entries: entries, settings: settings, progress: progress, files: files)
     }
 
+    #if DEBUG
+    static func uiTestVault() async throws -> Library? {
+        guard let input = ProcessInfo.processInfo.environment["KEPT_UI_SET"] else { return nil }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            .appending(path: "Study Vault")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let library = try await load(folder, creating: true, device: DeviceID("uitest")!)
+        let entry = try await library.save(SetFile.decode(Data(input.utf8)).set, replacing: nil)
+        try await library.configure(entry, include: true, sort: true)
+        return library
+    }
+    #endif
+
     /// Rebuild only the parts that changed. Never install a snapshot taken across a local write.
     func refresh() async throws -> Bool {
         let version = revision

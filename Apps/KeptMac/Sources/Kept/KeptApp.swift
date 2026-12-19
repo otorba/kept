@@ -35,6 +35,15 @@ private struct RootView: View {
             if loading { ProgressView().padding(20).background(.regularMaterial, in: .rect(cornerRadius: 16)) }
         }
         .fileAlert($error)
+        #if DEBUG
+        .task {
+            if let style = ProcessInfo.processInfo.environment["KEPT_UI_APPEARANCE"] {
+                NSApp.appearance = NSAppearance(named: style == "dark" ? .darkAqua : .aqua)
+            }
+            do { if let testLibrary = try await Library.uiTestVault() { library = testLibrary } }
+            catch { self.error = error.localizedDescription }
+        }
+        #endif
     }
 
     private func choose(creating: Bool) {
