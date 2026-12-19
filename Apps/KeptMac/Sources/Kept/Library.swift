@@ -28,6 +28,7 @@ final class Library {
     @ObservationIgnored private var reminderDay: Date?
     @ObservationIgnored var reminders = Reminders.system
     @ObservationIgnored private var files: VaultFiles
+    @ObservationIgnored private var hasOwnLog: Bool
     private(set) var entries: [Vault.Entry]
     private(set) var progress: StudyProgress
     private(set) var settings: ReviewSettings
@@ -38,6 +39,7 @@ final class Library {
 
     private init(vault: Vault, entries: [Vault.Entry], settings: ReviewSettings, progress: StudyProgress, files: VaultFiles) {
         self.files = files
+        hasOwnLog = files.logs[vault.ownLog.lastPathComponent] != nil
         self.vault = vault
         self.entries = entries
         self.settings = settings
@@ -105,8 +107,12 @@ final class Library {
         let vault = vault
         let before = files
         let previous = settings
+        let requireOwnLog = hasOwnLog
         let changes = try await Task.detached {
             let after = try VaultFiles(vault, previous: before)
+            if requireOwnLog && after.logs[vault.ownLog.lastPathComponent] == nil {
+                throw CocoaError(.fileReadNoSuchFile)
+            }
             let settings = after.header == before.header ? previous : try vault.readSettings()
             let entries = after.sets == before.sets ? nil : try vault.readSets()
             let progress = after.logs == before.logs && settings.target == previous.target ? nil :
@@ -121,6 +127,7 @@ final class Library {
         }
         if settings.reminder && !changes.1.reminder { reminders?.cancel() }
         files = changes.0
+        hasOwnLog = files.logs[vault.ownLog.lastPathComponent] != nil
         if settings != changes.1 { settings = changes.1 }
         if let updated = changes.2 { entries = updated }
         if let updated = changes.3 { progress = updated }
@@ -212,7 +219,9 @@ final class Library {
     }
 
     func record(_ event: ProgressEvent) async throws {
-        try await write { try $0.append(event) }
+        let create = !hasOwnLog
+        try await write { try $0.append(event, createIfMissing: create) }
+        hasOwnLog = true
         progress.apply(event, scheduler: scheduler)
     }
 

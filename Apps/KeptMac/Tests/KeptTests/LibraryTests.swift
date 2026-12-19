@@ -553,6 +553,28 @@ import UserNotifications
         #expect(library.activeCards(in: entry) == [card])
     }
 
+    @Test func interruptedSyncCannotReplaceAnExistingDeviceLogWithANewOne() async throws {
+        let library = try await makeLibrary()
+        let card = Card(id: .random(), front: "Question", back: "Answer")
+        let log = library.vault.ownLog
+        let first = ProgressEvent(at: .now, card: card.id, kind: .review(.good))
+        let second = ProgressEvent(at: .now + 5, card: card.id, kind: .review(.hard))
+        try await library.record(first)
+        let offline = log.appendingPathExtension("offline")
+        try FileManager.default.moveItem(at: log, to: offline)
+        await #expect(throws: CocoaError.self) { try await library.record(second) }
+        #expect(!FileManager.default.fileExists(atPath: log.path))
+        try FileManager.default.moveItem(at: offline, to: log)
+        try await library.record(second)
+        _ = try await library.refresh()
+        try FileManager.default.moveItem(at: log, to: offline)
+        await #expect(throws: CocoaError.self) { try await library.refresh() }
+        #expect(library.schedules[card.id] != nil)
+        try FileManager.default.moveItem(at: offline, to: log)
+        _ = try await library.refresh()
+        #expect(try library.vault.readProgress().map(\.event.kind) == [first.kind, second.kind])
+    }
+
     @Test func offlineReplicasConvergeAfterLateDeliveryWithoutDuplicatingGrades() async throws {
         let mac = try await makeLibrary()
         let card = Card(id: .random(), front: "Q", back: "A")

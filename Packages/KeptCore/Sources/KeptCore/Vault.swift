@@ -265,16 +265,17 @@ public struct Vault: Sendable {
     // MARK: Progress
 
     /// Appends one event to this device's log. Never touches another device's log.
-    public func append(_ event: ProgressEvent) throws {
+    public func append(_ event: ProgressEvent, createIfMissing: Bool = true) throws {
         try coordinated {
             try validateHeader()
             let fileManager = FileManager.default
             let path = ownLog.path(percentEncoded: false)
             if !fileManager.fileExists(atPath: path) {
+                guard createIfMissing else { throw CocoaError(.fileReadNoSuchFile) }
                 if !fileManager.fileExists(atPath: progressFolder.path(percentEncoded: false)) {
                     try fileManager.createDirectory(at: progressFolder, withIntermediateDirectories: false)
                 }
-                fileManager.createFile(atPath: path, contents: nil)
+                try Data().write(to: ownLog, options: .withoutOverwriting)
             }
             try Self.checkedMetadata(for: ownLog)
             let handle = try FileHandle(forUpdating: ownLog)
