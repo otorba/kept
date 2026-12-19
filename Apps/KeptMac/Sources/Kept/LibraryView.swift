@@ -1,0 +1,175 @@
+import KeptCore
+import KeptUI
+import SwiftUI
+
+struct LibraryView: View {
+    let library: Library
+    let close: () -> Void
+    @State private var selection: Vault.Entry?
+    @State private var editing = false
+    @State private var addCards = false
+    @State private var query = ""
+
+    var body: some View {
+        let groups = Dictionary(grouping: library.entries, by: \.set.kind)
+        HStack(spacing: 0) {
+            sidebar(groups).disabled(editing)
+            Palette.border.frame(width: 1)
+            Group {
+                if editing {
+                    SetEditor(library: library, original: selection, addCards: addCards) { entry in
+                        selection = entry
+                        editing = false
+                        addCards = false
+                    }
+                } else if let selection {
+                    SetView(library: library, entry: selection, back: { self.selection = nil }) { add in
+                        addCards = add
+                        editing = true
+                    }
+                    .id(selection.id)
+                } else {
+                    overview(groups)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .background(Palette.window.ignoresSafeArea())
+    }
+
+    private func sidebar(_ groups: [SetKind: [Vault.Entry]]) -> some View {
+        VStack(spacing: 18) {
+            HStack(spacing: 6) {
+                Spacer()
+                KeptMark(size: 18)
+                Text("Kept").bold()
+            }
+            .frame(height: 52).padding(.horizontal, 8)
+            Button(action: close) {
+                HStack(spacing: 10) {
+                    Image(systemName: "folder").foregroundStyle(Palette.accentText)
+                        .frame(width: 30, height: 30).background(Palette.accentSoft, in: .rect(cornerRadius: 7))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(library.vault.root.lastPathComponent).fontWeight(.semibold)
+                        Text(library.vault.root.deletingLastPathComponent().path(percentEncoded: false))
+                            .font(.system(size: 11)).foregroundStyle(Palette.textSecondary).truncationMode(.head)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption)
+                }
+                .padding(8).panel(radius: 9)
+            }
+            .help("Open another vault")
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 2) {
+                    sidebarButton("Library", entry: nil)
+                    ForEach(SetKind.allCases, id: \.self) { kind in
+                        if let entries = groups[kind] {
+                            Text(kind.rawValue.capitalized).font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Palette.textSecondary).padding(.horizontal, 8).padding(.top, 16)
+                            ForEach(entries) { entry in sidebarButton(entry.set.title, entry: entry) }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 20)
+        .frame(width: 232)
+        .background(Palette.sidebar.ignoresSafeArea())
+    }
+
+    private func sidebarButton(_ title: String, entry: Vault.Entry?) -> some View {
+        let selected = entry?.id == selection?.id
+        return Button { selection = entry } label: {
+            HStack(spacing: 8) {
+                if entry == nil { Image(systemName: "square.3.layers.3d") }
+                Text(title).lineLimit(1)
+            }
+            .fontWeight(selected ? .semibold : .medium)
+            .foregroundStyle(selected ? Palette.accentText : Palette.textPrimary)
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .background(selected ? Palette.sidebarSelection : Color.clear, in: .rect(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+    }
+
+    private func overview(_ groups: [SetKind: [Vault.Entry]]) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("Library").font(.system(size: 15, weight: .semibold))
+                Spacer()
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                    TextField("Search sets and cards", text: $query).textFieldStyle(.plain)
+                    if !query.isEmpty {
+                        Button("Clear", systemImage: "xmark.circle.fill") { query = "" }.labelStyle(.iconOnly)
+                    }
+                }
+                .foregroundStyle(Palette.textSecondary)
+                .padding(.horizontal, 10).frame(width: 260, height: 32).panel(radius: 8)
+                Button("New set", systemImage: "plus") { editing = true }
+                    .buttonStyle(ActionStyle(primary: true)).keyboardShortcut("n")
+            }
+            .header()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    ForEach(SetKind.allCases, id: \.self) { kind in
+                        let results = groups[kind]?.filter { $0.matches(query) } ?? []
+                        if !results.isEmpty {
+                            VStack(spacing: 14) {
+                                HStack {
+                                    Text(kind.rawValue.capitalized).fontWeight(.semibold)
+                                    Text(results.count == 1 ? "1 set" : "\(results.count) sets")
+                                        .foregroundStyle(Palette.textSecondary)
+                                    Spacer()
+                                    StrengthLegend()
+                                }
+                                grid(results, showNew: kind == .general && query.isEmpty)
+                            }
+                        }
+                    }
+                    if groups[.general] == nil && query.isEmpty { grid([], showNew: true) }
+                }
+                .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func grid(_ entries: [Vault.Entry], showNew: Bool) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
+            ForEach(entries) { entry in
+                let stats = library.stats(for: entry, at: .now)
+                Button { selection = entry } label: {
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.set.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.textPrimary).lineLimit(1)
+                            Text(stats.active == 1 ? "1 card" : "\(stats.active) cards")
+                        }
+                        StrengthBar(stats: stats)
+                        if let last = stats.lastStudy {
+                            Text("Studied \(last.formatted(.relative(presentation: .named)))").lineLimit(1)
+                        } else {
+                            Text("Not started")
+                        }
+                    }
+                    .font(.system(size: 12)).foregroundStyle(Palette.textSecondary)
+                    .padding(16).frame(height: 120).panel()
+                }
+            }
+            if showNew {
+                Button { editing = true } label: {
+                    VStack(spacing: 8) {
+                        Image(systemName: "plus").font(.system(size: 17))
+                        Text("New set").fontWeight(.medium)
+                    }
+                    .foregroundStyle(Palette.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 120)
+                    .contentShape(Rectangle())
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.muted, style: .init(dash: [5, 4])))
+                }
+            }
+        }
+    }
+}

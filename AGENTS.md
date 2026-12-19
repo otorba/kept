@@ -32,7 +32,8 @@ and `docs/scheduler.md` for the approved FSRS-6 mapping. Keep decisions there as
 
 ## Verification
 
-Run commands from the repository root. Build KeptUI with `swift build --package-path Packages/KeptUI`.
+From the repository root, run `swift test --package-path Apps/KeptMac` to build the app with KeptUI
+and run the Mac tests. Launch it with `swift run --package-path Apps/KeptMac Kept`.
 Run the KeptCore tests with `swift test --package-path Packages/KeptCore`. With Command Line Tools only (no Xcode),
 SwiftPM does not find the Swift Testing macros; add
 `-Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing`.
