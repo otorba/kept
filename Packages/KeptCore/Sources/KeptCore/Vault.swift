@@ -11,7 +11,8 @@ public struct Vault: Sendable {
     public var setsFolder: URL { root.appending(path: "sets", directoryHint: .isDirectory) }
     public var progressFolder: URL { root.appending(path: "progress", directoryHint: .isDirectory) }
     public var mediaFolder: URL { root.appending(path: "media", directoryHint: .isDirectory) }
-    public var backupsFolder: URL { root.appending(path: "backups", directoryHint: .isDirectory) }
+    public var backupsFolder: URL { Self.backupsFolder(in: root) }
+    static func backupsFolder(in root: URL) -> URL { root.appending(path: "backups", directoryHint: .isDirectory) }
     public var ownLog: URL { progressFolder.appending(path: "\(device.rawValue).log") }
 
     public enum OpenError: LocalizedError, Equatable, Sendable {
@@ -152,6 +153,34 @@ public struct Vault: Sendable {
         }
         try data.write(to: setFile(named: name), options: original == nil ? .withoutOverwriting : .atomic)
         return Entry(id: name, set: validated)
+    }
+
+    /// The pre-deletion snapshot is independent of today's daily backup.
+    public func delete(_ entry: Entry, settings: ReviewSettings) throws -> ReviewSettings {
+        guard try readSettings() == settings else { throw SettingsError.changed }
+        var owners: [CardID: String] = [:]
+        try scanSets(owners: &owners, excluding: entry) { _, _ in }
+        let snapshot = try snapshot(at: .now, calendar: .current, beforeDeletion: true)
+        let file = setFile(named: entry.id)
+        let archived = snapshot.appending(path: "sets").appending(path: file.lastPathComponent)
+        let copy = try Data(contentsOf: archived)
+        guard try SetFile.decode(copy).set == entry.set else { throw LibraryError.changed(entry.id) }
+        var next = settings
+        next.included.remove(entry.id)
+        next.sorting.remove(entry.id)
+        // Claim the file before comparing bytes, so a concurrent replacement cannot be removed.
+        let manager = FileManager.default
+        let pending = setsFolder.appending(path: ".\(UUID().uuidString).deleting")
+        try manager.moveItem(at: file, to: pending)
+        do {
+            guard try Data(contentsOf: pending) == copy else { throw LibraryError.changed(entry.id) }
+            try saveSettings(next, replacing: settings)
+        } catch {
+            try manager.moveItem(at: pending, to: file)
+            throw error
+        }
+        try manager.removeItem(at: pending)
+        return next
     }
 
     private func decodeSet(named name: String) throws -> SetFile.Decoded {

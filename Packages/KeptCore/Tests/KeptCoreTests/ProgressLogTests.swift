@@ -251,6 +251,69 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(queue(beforeReset + 60) == [cards[2]])
     }
 
+    @Test func backupNeverFollowsALinkToLiveSets() throws {
+        let vault = try makeVault()
+        let live = vault.root.appending(path: "live")
+        try FileManager.default.moveItem(at: vault.setsFolder, to: live)
+        try FileManager.default.createSymbolicLink(at: vault.setsFolder, withDestinationURL: live)
+        #expect(throws: (any Error).self) { try vault.backUp(at: .now) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: vault.backupsFolder.path).isEmpty)
+    }
+
+    @Test func deletionPreservesOriginalProgressAndRecoversTheLatestSet() throws {
+        let vault = try makeVault()
+        let other = try Vault(opening: vault.root, device: device("phone"))
+        let set = CardSet(title: "Words", kind: .vocabulary, cards: [Card(id: card("x"), front: "one", back: "1")])
+        let entry = try vault.save(set, replacing: nil)
+        let keep = try vault.save(CardSet(title: "Other", kind: .general, cards: []), replacing: nil)
+        var settings = ReviewSettings()
+        settings.included = [entry.id, keep.id]
+        settings.sorting = [entry.id]
+        try vault.saveSettings(settings, replacing: ReviewSettings())
+        try vault.backUp(at: .now)
+        var latest = set
+        latest.title = "Renamed"
+        let edited = try vault.save(latest, replacing: entry)
+        try other.append(.init(at: .now, card: card("x"), kind: .review(.good)))
+        let events = try vault.readProgress()
+        #expect(throws: Vault.LibraryError.changed(entry.id)) { try vault.delete(entry, settings: settings) }
+        #expect(throws: Vault.SettingsError.changed) { try vault.delete(edited, settings: ReviewSettings()) }
+        #expect(try vault.readSet(named: entry.id) == latest)
+        let updated = try vault.delete(edited, settings: settings)
+        #expect(try other.readSettings() == updated)
+        #expect(updated.included == [keep.id])
+        #expect(updated.sorting.isEmpty)
+        #expect(try other.setNames() == [keep.id])
+        #expect(try other.readProgress() == events)
+        let copies = try Vault.backups(in: vault.root)
+        #expect(copies.count == 2)
+        let snapshot = try #require(copies.first { $0.beforeDeletion })
+        let recovered = try snapshot.restore(device: vault.device)
+        #expect(try recovered.readSettings() == settings)
+        #expect(try recovered.readSet(named: entry.id) == latest)
+        #expect(try recovered.readProgress() == events)
+        try recovered.append(.init(at: .now, card: card("x"), kind: .review(.again)))
+        #expect(try other.readProgress() == events)
+        let daily = try #require(copies.first { !$0.beforeDeletion })
+        let original = try daily.restore(device: vault.device)
+        #expect(try original.readSet(named: entry.id) == set)
+        #expect(try original.readProgress().isEmpty)
+        #expect(try other.setNames() == [keep.id])
+    }
+
+    @Test func invalidBackupAndStaleListingNeverPublishAPartialVault() throws {
+        let vault = try makeVault()
+        try vault.backUp(at: .now)
+        let snapshot = try #require(try Vault.backups(in: vault.root).first)
+        let header = snapshot.url.appending(path: "vault.json")
+        try Data("bad".utf8).write(to: header)
+        #expect(throws: Vault.OpenError.self) { try snapshot.restore(device: vault.device) }
+        try FileManager.default.removeItem(at: snapshot.url.appending(path: ".kept-backup"))
+        #expect(throws: (any Error).self) { try snapshot.restore(device: vault.device) }
+        #expect(try Vault.backups(in: vault.root).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: vault.root.path).count == 5)
+    }
+
     @Test func backupRotatesOnlyCompletedSnapshots() throws {
         let vault = try makeVault()
         let other = vault.backupsFolder.appending(path: "kept-2020-01-01")

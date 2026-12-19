@@ -34,7 +34,16 @@ are `automatic`, `flashcards` or `typing`. An unreadable settings payload blocks
 
 When enabled, Kept makes one snapshot per local day while the vault is open.
 Each `backups/kept-YYYY-MM-DD/` contains `vault.json`, `sets/`, `progress/` and a
-`.kept-backup` marker. Rotation keeps 14 completed snapshots and ignores unmarked folders.
+`.kept-backup` marker. Rotation keeps 14 completed daily snapshots and ignores unmarked folders.
+A confirmed set deletion first saves a separate snapshot with the same contents under
+`backups/kept-YYYY-MM-DD-HHmmss-<UUID>/` even when daily backups are disabled. Kept retains
+the 14 latest deletion snapshots separately. Removing a set clears its Review membership
+and unfinished Sort, and keeps all append-only logs intact.
+
+Recovery validates a staged copy and opens a new `Recovered <date> <suffix>/` vault in the
+original folder. It never replaces existing sets or logs. Snapshots exclude media and
+must contain regular files in place of symbolic links. The last vault bookmark belongs
+to each device and is stored outside the vault.
 
 ## Set file: `flashcards/1`
 
