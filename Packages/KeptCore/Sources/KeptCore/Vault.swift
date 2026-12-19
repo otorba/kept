@@ -18,13 +18,37 @@ public struct Vault: Sendable {
     public enum OpenError: LocalizedError, Equatable, Sendable {
         case missingVaultFile
         case unknownFormat(String?)
+        case conflictingVersions(String)
+        case downloading(String)
 
         public var errorDescription: String? {
             switch self {
             case .missingVaultFile: "Cannot read vault.json. Check that the selected vault folder is available."
+            case let .conflictingVersions(name):
+                "Resolve the conflicting versions of \(name) in your cloud storage before continuing."
+            case let .downloading(name): "Waiting for \(name) to download."
             case .unknownFormat: "Kept cannot open this version of vault.json."
             }
         }
+    }
+
+    static func checkCloudFile(_ file: URL, hasConflicts: Bool?,
+                               downloadStatus: URLUbiquitousItemDownloadingStatus?) throws {
+        if hasConflicts == true { throw OpenError.conflictingVersions(file.lastPathComponent) }
+        if downloadStatus == .notDownloaded {
+            try FileManager.default.startDownloadingUbiquitousItem(at: file)
+            throw OpenError.downloading(file.lastPathComponent)
+        }
+    }
+
+    @discardableResult
+    public static func checkedMetadata(for file: URL, including keys: Set<URLResourceKey> = []) throws -> URLResourceValues {
+        let values = try file.resourceValues(forKeys: keys.union([
+            .ubiquitousItemHasUnresolvedConflictsKey, .ubiquitousItemDownloadingStatusKey
+        ]))
+        try checkCloudFile(file, hasConflicts: values.ubiquitousItemHasUnresolvedConflicts,
+                           downloadStatus: values.ubiquitousItemDownloadingStatus)
+        return values
     }
 
     /// Opens an existing vault.
@@ -38,7 +62,10 @@ public struct Vault: Sendable {
     func validateHeader() throws -> [String: Any] {
         let data: Data
         do {
+            try Self.checkedMetadata(for: vaultFile)
             data = try Data(contentsOf: vaultFile)
+        } catch let error as OpenError {
+            throw error
         } catch {
             throw OpenError.missingVaultFile
         }
@@ -207,7 +234,9 @@ public struct Vault: Sendable {
     }
 
     private func decodeSet(named name: String) throws -> SetFile.Decoded {
-        try SetFile.decode(Data(contentsOf: setFile(named: name)))
+        let file = setFile(named: name)
+        try Self.checkedMetadata(for: file)
+        return try SetFile.decode(Data(contentsOf: file))
     }
 
     /// Reads a set. Cards without an id get one, and the file is written back with the ids.
@@ -220,7 +249,13 @@ public struct Vault: Sendable {
     }
 
     public func writeSet(_ set: CardSet, named name: String) throws {
-        try coordinated { try storeSet(set, named: name) }
+        try coordinated {
+            let file = setFile(named: name)
+            if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) {
+                try Self.checkedMetadata(for: file)
+            }
+            try storeSet(set, named: name)
+        }
     }
 
     private func storeSet(_ set: CardSet, named name: String) throws {
@@ -241,6 +276,7 @@ public struct Vault: Sendable {
                 }
                 fileManager.createFile(atPath: path, contents: nil)
             }
+            try Self.checkedMetadata(for: ownLog)
             let handle = try FileHandle(forUpdating: ownLog)
             defer { try? handle.close() }
 
@@ -266,6 +302,7 @@ public struct Vault: Sendable {
         var logs: [DeviceID: [ProgressEvent]] = [:]
         for file in files where file.pathExtension == "log" {
             guard let device = DeviceID(file.deletingPathExtension().lastPathComponent) else { continue }
+            try Self.checkedMetadata(for: file)
             logs[device] = ProgressLog.parse(try Data(contentsOf: file))
         }
         return ProgressLog.merge(logs)

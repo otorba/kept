@@ -105,7 +105,7 @@ extension Vault {
     private func copyContents(to destination: URL, allowMissingFolders: Bool) throws {
         let manager = FileManager.default
         func copyFile(_ file: URL, to folder: URL) throws {
-            guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            guard try Vault.checkedMetadata(for: file, including: [.isRegularFileKey]).isRegularFile == true else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             try manager.copyItem(at: file, to: folder.appending(path: file.lastPathComponent))

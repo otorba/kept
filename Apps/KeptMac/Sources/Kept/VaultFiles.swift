@@ -8,7 +8,7 @@ struct VaultFiles: Sendable {
         let created: Date?
 
         init(_ url: URL) throws {
-            let values = try url.resourceValues(forKeys: VaultFiles.keys)
+            let values = try Vault.checkedMetadata(for: url, including: VaultFiles.keys)
             modified = values.contentModificationDate
             size = values.fileSize
             created = values.creationDate

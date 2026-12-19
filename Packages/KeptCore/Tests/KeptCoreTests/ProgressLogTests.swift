@@ -121,6 +121,15 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(saved == 1)
     }
 
+    @Test func unresolvedCloudVersionsBlockAccessButCachedFilesWorkOffline() throws {
+        let file = try makeVault().vaultFile
+        try Vault.checkCloudFile(file, hasConflicts: false, downloadStatus: .downloaded)
+        try Vault.checkCloudFile(file, hasConflicts: nil, downloadStatus: nil)
+        #expect(throws: Vault.OpenError.self) {
+            try Vault.checkCloudFile(file, hasConflicts: true, downloadStatus: .current)
+        }
+    }
+
     @Test func createsLayoutAndReopens() throws {
         let vault = try makeVault()
         for folder in ["sets", "progress", "media", "backups"] {

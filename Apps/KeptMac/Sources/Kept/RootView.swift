@@ -14,6 +14,7 @@ final class VaultSession {
     private(set) var reconnecting: String?
 
     static func unavailable(_ error: Error) -> Bool {
+        if case Vault.OpenError.downloading = error { return true }
         let problem = error as NSError
         return error as? Vault.OpenError == .missingVaultFile || problem.domain == NSURLErrorDomain ||
             (problem.domain == NSCocoaErrorDomain && [NSFileNoSuchFileError, NSFileReadNoSuchFileError,
