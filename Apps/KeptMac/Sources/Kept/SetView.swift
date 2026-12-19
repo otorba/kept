@@ -6,7 +6,11 @@ struct SetView: View {
     let library: Library
     let entry: Vault.Entry
     let back: () -> Void
+    let study: () -> Void
     let edit: (Bool) -> Void
+    @State private var showingAside = false
+    @State private var restoring = false
+    @State private var error: String?
 
     var body: some View {
         let now = Date.now
@@ -33,19 +37,56 @@ struct SetView: View {
                         StrengthLegend(stats: stats)
                     }
                     .padding(.horizontal, 20).padding(.vertical, 16).panel()
-                    Text("Cards").fontWeight(.semibold)
+                    if showingAside {
+                        Text("These cards stay in the set. They do not appear in study sessions or count as due.")
+                            .foregroundStyle(Palette.textSecondary)
+                    } else if stats.active > 0 {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Study this set").fontWeight(.semibold)
+                            Button(action: study) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Image(systemName: "rectangle.on.rectangle")
+                                        .foregroundStyle(.white).frame(width: 32, height: 32)
+                                        .background(Palette.accent, in: .rect(cornerRadius: 8))
+                                    Text("Flashcards").font(.system(size: 14, weight: .semibold))
+                                    Text("Flip the card and grade yourself").font(.system(size: 12))
+                                        .foregroundStyle(Palette.textEmphasis)
+                                }
+                                .padding(14).panel(border: Palette.accent, fill: Palette.accentSoft)
+                            }
+                        }
+                    }
+                    HStack {
+                        Text(showingAside ? "Set aside" : "Cards").fontWeight(.semibold)
+                        Spacer()
+                        if showingAside && stats.active < entry.set.cards.count {
+                            Button("Restore all") { restore(entry.set.cards) }.buttonStyle(ActionStyle())
+                        }
+                        Picker("Cards", selection: $showingAside) {
+                            Text("Active \(stats.active)").tag(false)
+                            Text("Set aside \(entry.set.cards.count - stats.active)").tag(true)
+                        }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    }
                     LazyVStack(spacing: 0) {
                         HStack(spacing: 14) {
                             Text("Term").frame(maxWidth: .infinity, alignment: .leading)
                             Text("Definition").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Strength").frame(width: 98, alignment: .leading)
-                            Text("Next review").frame(width: 110, alignment: .leading)
+                            if showingAside {
+                                Text("Set aside on").frame(width: 95, alignment: .leading)
+                                Text("One check on").frame(width: 95, alignment: .leading)
+                                Text("Action").frame(width: 76)
+                            } else {
+                                Text("Strength").frame(width: 98, alignment: .leading)
+                                Text("Next review").frame(width: 110, alignment: .leading)
+                            }
                         }
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         ForEach(entry.set.cards) { card in
-                            if library.aside.mark(for: card.id, at: now, bringsBack: true) == nil {
-                                cardRow(card)
+                            let mark = library.aside.mark(for: card.id, at: now, bringsBack: true)
+                            if (mark != nil) == showingAside {
+                                cardRow(card, mark: mark)
                             }
                         }
                     }
@@ -54,21 +95,46 @@ struct SetView: View {
                 .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
             }
         }
+        .disabled(restoring)
+        .fileAlert($error)
     }
 
-    private func cardRow(_ card: Card) -> some View {
+    private func restore(_ cards: [Card]) {
+        restoring = true
+        Task {
+            defer { restoring = false }
+            do {
+                let now = Date.now
+                for card in cards where library.aside.mark(for: card.id, at: now, bringsBack: true) != nil {
+                    try await library.record(ProgressEvent(at: now, card: card.id, kind: .restore))
+                }
+                if library.stats(for: entry, at: now).active == entry.set.cards.count { showingAside = false }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    private func cardRow(_ card: Card, mark: SetAside.Mark?) -> some View {
         let schedule = library.schedules[card.id]
         let level = schedule?.level ?? .new
         return HStack(spacing: 14) {
             Text(card.front).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
             Text(card.back).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
-                RoundedRectangle(cornerRadius: 2).fill(level.color).frame(width: 8, height: 8)
-                Text(level.name)
+            if let mark {
+                Text(mark.since, style: .date).frame(width: 95, alignment: .leading)
+                Text(mark.returnsAt?.formatted(date: .abbreviated, time: .omitted) ?? "—")
+                    .frame(width: 95, alignment: .leading)
+                Button("Restore") { restore([card]) }.buttonStyle(ActionStyle()).frame(width: 76)
+            } else {
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2).fill(level.color).frame(width: 8, height: 8)
+                    Text(level.name)
+                }
+                .frame(width: 98, alignment: .leading)
+                Text(schedule.map { $0.due <= .now ? "Due now" : $0.due.formatted(.relative(presentation: .named)) } ?? "Not started")
+                    .foregroundStyle(Palette.textSecondary).frame(width: 110, alignment: .leading)
             }
-            .frame(width: 98, alignment: .leading)
-            Text(schedule.map { $0.due <= .now ? "Due now" : $0.due.formatted(.relative(presentation: .named)) } ?? "Not started")
-                .foregroundStyle(Palette.textSecondary).frame(width: 110, alignment: .leading)
         }
         .padding(.horizontal, 16).padding(.vertical, 11)
         .overlay(alignment: .top) { Palette.fill.frame(height: 1) }

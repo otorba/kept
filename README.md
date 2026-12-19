@@ -14,6 +14,16 @@ field adds a row, and **Done** saves the set. Click the vault name to switch fol
 You can also put [flashcards/1 files](docs/format.md) in `sets/` and reopen the vault.
 Kept fills in missing card IDs on disk. It stops loading if two cards share an ID.
 
+## Study a set
+
+Choose **Flashcards** for a single pass over active cards in file order. Click the card
+or press Space to reveal its answer. Use 1 for Again, 2 for Hard, 3 for Good or 4 for Easy.
+The interval shown uses the time the answer was revealed. Each grade goes straight to
+this device's progress log. Escape ends a session early.
+
+**Set aside** skips the card until its return date. The **Set aside** tab on the set
+lets you restore cards without losing their schedules.
+
 ## Tests
 
 ```sh

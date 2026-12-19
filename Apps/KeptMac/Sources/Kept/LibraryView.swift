@@ -8,11 +8,20 @@ struct LibraryView: View {
     @State private var selection: Vault.Entry?
     @State private var editing = false
     @State private var addCards = false
+    @State private var session: Flashcards?
     @State private var query = ""
 
     var body: some View {
+        if let session {
+            FlashcardsView(session: session) { self.session = nil }
+        } else {
+            browser
+        }
+    }
+
+    private var browser: some View {
         let groups = Dictionary(grouping: library.entries, by: \.set.kind)
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             sidebar(groups).disabled(editing)
             Palette.border.frame(width: 1)
             Group {
@@ -23,7 +32,9 @@ struct LibraryView: View {
                         addCards = false
                     }
                 } else if let selection {
-                    SetView(library: library, entry: selection, back: { self.selection = nil }) { add in
+                    SetView(library: library, entry: selection, back: { self.selection = nil }, study: {
+                        session = Flashcards(library: library, entry: selection)
+                    }) { add in
                         addCards = add
                         editing = true
                     }
