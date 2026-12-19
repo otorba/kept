@@ -24,13 +24,17 @@ decompressed object has these fields. A vault without `settings` uses these defa
 
 ```json
 {"reviews":40,"newCards":10,"target":90,"mixed":true,"questions":"automatic",
- "included":[],"bringsBack":true,"reminder":false,"minuteOfDay":510,"sorting":[]}
+ "included":[],"bringsBack":true,"reminder":false,"minuteOfDay":510,"sorting":[],"dailyBackup":true}
 ```
 
 `included` and `sorting` hold set file names without extensions. The latter records an import
 for which Sort has started, even before the first answer. A completed Sort needs no queue entry
 when all cards have a placement. Limits are nonnegative, target is 85, 90 or 95 and questions
 are `automatic`, `flashcards` or `typing`. An unreadable settings payload blocks loading and saving.
+
+When enabled, Kept makes one snapshot per local day while the vault is open.
+Each `backups/kept-YYYY-MM-DD/` contains `vault.json`, `sets/`, `progress/` and a
+`.kept-backup` marker. Rotation keeps 14 completed snapshots and ignores unmarked folders.
 
 ## Set file: `flashcards/1`
 

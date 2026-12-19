@@ -24,6 +24,8 @@ final class Library {
     let vault: Vault
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var writes = 0
+    @ObservationIgnored private var backupDay: Date?
+    @ObservationIgnored private var reminderDay: Date?
     @ObservationIgnored private var files: VaultFiles
     private(set) var entries: [Vault.Entry]
     private(set) var progress: StudyProgress
@@ -82,6 +84,7 @@ final class Library {
         }.value
         try Task.checkCancellation()
         guard writes == 0, version == revision else { return false }
+        if settings != changes.1 || changes.2 != nil || changes.3 != nil { reminderDay = nil }
         files = changes.0
         if settings != changes.1 { settings = changes.1 }
         if let updated = changes.2 { entries = updated }
@@ -89,11 +92,25 @@ final class Library {
         return changes.2 != nil
     }
 
+    func maintain(at now: Date = .now) async throws {
+        let today = Calendar.current.startOfDay(for: now)
+        if settings.backupsEnabled, !entries.isEmpty, backupDay != today {
+            let vault = vault
+            backupDay = today
+            try await Task.detached { try vault.backUp(at: now) }.value
+        }
+        if reminderDay != today {
+            reminderDay = today
+            try await Reminders.schedule(settings: settings, entries: entries, progress: progress, now: now)
+        }
+    }
+
     private func write<T: Sendable>(_ action: @escaping @Sendable (Vault) throws -> T) async throws -> T {
         writes += 1
         defer {
             revision += 1
             writes -= 1
+            reminderDay = nil
         }
         let vault = vault
         return try await Task.detached { try action(vault) }.value

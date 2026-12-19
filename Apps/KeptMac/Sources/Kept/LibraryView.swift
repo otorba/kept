@@ -5,7 +5,7 @@ import SwiftUI
 struct LibraryView: View {
     let library: Library
     let close: () -> Void
-    private enum Page { case library, review, settings, importing }
+    private enum Page { case library, review, settings, importing, vault }
     @State private var page = Page.library
     @State private var selection: Vault.Entry?
     @State private var editing = false
@@ -16,6 +16,7 @@ struct LibraryView: View {
     }
     @State private var session: Session?
     @State private var query = ""
+    @State private var maintenanceError: String?
     @State private var refreshError: String?
 
     var body: some View {
@@ -50,12 +51,17 @@ struct LibraryView: View {
                         if try await library.refresh(), let id = selection?.id {
                             selection = library.entries.first { $0.id == id }
                         }
+                        do { try await library.maintain() }
+                        catch {
+                            if !Task.isCancelled { maintenanceError = error.localizedDescription }
+                        }
                         try await Task.sleep(for: .seconds(4))
                     }
                 } catch {
                     if !Task.isCancelled { refreshError = error.localizedDescription }
                 }
             }
+            .fileAlert($maintenanceError)
             .disabled(refreshError != nil)
             .alert("Reopen the vault", isPresented: Binding(get: { refreshError != nil }, set: { _ in })) {
                 Button("OK", action: close)
@@ -83,7 +89,9 @@ struct LibraryView: View {
             sidebar(groups, plan: plan).disabled(editing || page == .settings || page == .importing)
             Palette.border.frame(width: 1)
             Group {
-                if page == .importing {
+                if page == .vault {
+                    VaultView(library: library, close: close)
+                } else if page == .importing {
                     ImportView(library: library) { entry, sort in
                         page = .library
                         selection = entry
@@ -129,7 +137,7 @@ struct LibraryView: View {
                 Text("Kept").bold()
             }
             .frame(height: 52).padding(.horizontal, 8)
-            Button(action: close) {
+            Button { selection = nil; page = .vault } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "folder").foregroundStyle(Palette.accentText)
                         .frame(width: 30, height: 30).background(Palette.accentSoft, in: .rect(cornerRadius: 7))
@@ -144,7 +152,7 @@ struct LibraryView: View {
                 }
                 .padding(8).panel(radius: 9)
             }
-            .help("Open another vault")
+            .help("Vault settings")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     sidebarButton("Review", entry: nil, page: .review, count: plan.cards.count)
@@ -158,6 +166,10 @@ struct LibraryView: View {
                     }
                 }
             }
+            VStack(spacing: 2) {
+                sidebarButton("Import", entry: nil, page: .importing)
+                sidebarButton("Vault", entry: nil, page: .vault)
+            }
         }
         .padding(.horizontal, 12).padding(.bottom, 20)
         .frame(width: 232)
@@ -165,13 +177,19 @@ struct LibraryView: View {
     }
 
     private func sidebarButton(_ title: String, entry: Vault.Entry?, page destination: Page = .library, count: Int = 0) -> some View {
+        let icon = switch destination {
+        case .vault: "folder"
+        case .importing: "square.and.arrow.down"
+        case .review: "clock"
+        default: "square.3.layers.3d"
+        }
         let selected = destination == page && entry?.id == selection?.id
         return Button {
             selection = entry
             page = destination
         } label: {
             HStack(spacing: 8) {
-                if entry == nil { Image(systemName: destination == .review ? "clock" : "square.3.layers.3d") }
+                if entry == nil { Image(systemName: icon) }
                 Text(title).lineLimit(1)
                 if count > 0 {
                     Spacer()

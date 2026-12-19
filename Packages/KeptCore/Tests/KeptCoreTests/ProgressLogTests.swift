@@ -217,4 +217,21 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         let late = progress.plan(entries: [entry], settings: settings, at: start + 86399, calendar: calendar)
         #expect(late.days[0] == start)
     }
+
+    @Test func backupRotatesOnlyCompletedSnapshots() throws {
+        let vault = try makeVault()
+        let other = vault.backupsFolder.appending(path: "kept-2020-01-01")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)
+        let start = date("2026-03-01T12:00:00.000Z")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        for day in 0..<15 {
+            try vault.backUp(at: start + TimeInterval(day * 86400), calendar: calendar)
+        }
+        let names = try FileManager.default.contentsOfDirectory(atPath: vault.backupsFolder.path(percentEncoded: false))
+        #expect(names.count == 15)
+        #expect(names.contains("kept-2020-01-01"))
+        #expect(!names.contains("kept-2026-03-01"))
+        _ = try Vault(opening: vault.backupsFolder.appending(path: "kept-2026-03-15"), device: vault.device)
+    }
 }

@@ -13,6 +13,11 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
     public var included: Set<String> = []
     public var bringsBack = true
     public var reminder = false
+    private var dailyBackup: Bool?
+    public var backupsEnabled: Bool {
+        get { dailyBackup ?? true }
+        set { dailyBackup = newValue }
+    }
     public var minuteOfDay = 510
     public var sorting: Set<String> = []
 

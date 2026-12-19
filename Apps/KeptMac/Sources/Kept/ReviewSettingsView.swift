@@ -52,6 +52,19 @@ struct ReviewSettingsView: View {
                                                                   set: { draft.include(entry.id, $0) }))
                         }
                     }
+                    section("Reminder") {
+                        HStack {
+                            Toggle("Daily reminder", isOn: $draft.reminder)
+                            DatePicker("Time", selection: Binding(get: {
+                                Calendar.current.date(bySettingHour: draft.minuteOfDay / 60,
+                                                      minute: draft.minuteOfDay % 60, second: 0, of: .now)!
+                            }, set: { date in
+                                draft.minuteOfDay = Calendar.current.component(.hour, from: date) * 60
+                                    + Calendar.current.component(.minute, from: date)
+                            }), displayedComponents: .hourAndMinute).labelsHidden().disabled(!draft.reminder)
+                        }
+                        Text("One notification each day, only when cards are ready.").foregroundStyle(Palette.textSecondary)
+                    }
                     section("Set-aside cards") {
                         Toggle("Check each card one time after 6 months", isOn: $draft.bringsBack)
                         Text("A correct answer removes the card from study. A wrong answer puts it back in Learning.")
@@ -78,6 +91,7 @@ struct ReviewSettingsView: View {
         Task {
             defer { saving = false }
             do {
+                if draft.reminder { try await Reminders.authorize() }
                 try await library.update(draft)
                 done()
             } catch { self.error = error.localizedDescription }
