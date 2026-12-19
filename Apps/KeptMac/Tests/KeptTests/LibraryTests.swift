@@ -10,6 +10,15 @@ import Testing
         return try await Library.load(folder, creating: true, device: DeviceID("mac")!)
     }
 
+    @Test func deviceIDSurvivesRelaunch() throws {
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = DeviceID.local(in: defaults)
+        let reopened = try #require(UserDefaults(suiteName: suite))
+        #expect(DeviceID.local(in: reopened) == first)
+    }
+
     @Test func createEditReopenAndSearch() async throws {
         let library = try await makeLibrary()
         #expect(library.entries.isEmpty)

@@ -3,7 +3,8 @@ import KeptCore
 import Observation
 
 extension DeviceID {
-    static func local(in defaults: UserDefaults = .standard) -> DeviceID {
+    // The SwiftPM executable and Finder bundle must append to the same device log.
+    static func local(in defaults: UserDefaults = UserDefaults(suiteName: "app.kept.Kept.device")!) -> DeviceID {
         let key = "Kept.deviceID"
         if let value = defaults.string(forKey: key), let id = DeviceID(value) { return id }
         let value = UUID().uuidString.lowercased()

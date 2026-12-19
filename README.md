@@ -7,6 +7,13 @@ Native flashcards for Apple Silicon Macs running macOS 27 or later. Open
 swift run --package-path Apps/KeptMac Kept
 ```
 
+To build and open a local app bundle with the Kept icon, run the following from the repo root.
+
+```sh
+make -C Apps/KeptMac app
+open Apps/KeptMac/.build/Kept.app
+```
+
 Choose an empty folder to create a vault or select the folder containing an existing
 `vault.json`. Use **New set** to add cards. Tab moves between fields, Return in the last
 field adds a row, and **Done** saves the set. Click the vault name to switch folders.
