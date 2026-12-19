@@ -3,6 +3,8 @@ import Foundation
 extension Vault {
     private static let marker = Data("kept-backup/1\n".utf8)
 
+    public var isBackup: Bool { Backup(url: root).complete }
+
     public struct Backup: Identifiable, Sendable {
         public let url: URL
         public var id: String { url.lastPathComponent }

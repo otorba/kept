@@ -69,6 +69,15 @@ import Testing
         #expect(try Data(contentsOf: library.vault.vaultFile) == Data("damaged".utf8))
     }
 
+    @Test func pickerCannotTurnABackupIntoALiveVault() async throws {
+        let library = try await makeLibrary()
+        try library.vault.backUp(at: .now)
+        let backup = try #require(try Vault.backups(in: library.vault.root).first)
+        await #expect(throws: Library.FolderError.self) {
+            try await Library.load(backup.url, creating: false, device: library.vault.device)
+        }
+    }
+
     @Test func failedDeletionLeavesTheOpenLibraryUnchanged() async throws {
         let library = try await makeLibrary()
         let set = CardSet(title: "Verbs", kind: .vocabulary, cards: [])

@@ -44,10 +44,13 @@ final class Library {
     }
 
     enum FolderError: LocalizedError {
-        case notEmpty
+        case notEmpty, backup
 
         var errorDescription: String? {
-            "Choose an empty folder for a new vault. For an existing vault, use Open a vault."
+            switch self {
+            case .notEmpty: "Choose an empty folder for a new vault. For an existing vault, use Open a vault."
+            case .backup: "This folder is a backup. Open the original vault and choose Backups to restore a copy."
+            }
         }
     }
 
@@ -59,6 +62,7 @@ final class Library {
             vault = try Vault(creating: folder, device: device)
         } else {
             vault = try Vault(opening: folder, device: device)
+            if vault.isBackup { throw FolderError.backup }
         }
         let files = try VaultFiles(vault)
         let settings = try vault.readSettings()
