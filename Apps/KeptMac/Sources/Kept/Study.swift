@@ -1,0 +1,149 @@
+import Foundation
+import KeptCore
+import Observation
+
+enum StudyMode: String, CaseIterable {
+    case flashcards = "Flashcards", learn = "Learn", write = "Write", match = "Match", test = "Test"
+
+    var details: (icon: String, description: String) {
+        switch self {
+        case .flashcards: ("rectangle.on.rectangle", "Flip the card and grade yourself")
+        case .learn: ("graduationcap", "Rounds that go from choice to typing")
+        case .write: ("pencil", "Type each answer from memory")
+        case .test: ("checklist", "Mixed questions with a score")
+        case .match: ("square.grid.2x2", "Pair terms and definitions on time")
+        }
+    }
+}
+
+@Observable @MainActor
+final class Practice {
+    let library: Library
+    let title: String
+    let mode: StudyMode
+    let vocabulary: Bool
+    private var bank: QuestionBank
+    private var cards: [Card]
+    private var index = 0
+    private var next: [Card] = []
+    private var typing: Set<CardID> = []
+    private(set) var known = 0
+    private(set) var round = 1
+    private(set) var options: [String] = []
+    private(set) var response: String?
+    private(set) var correct = false
+    private(set) var saving = false
+    private var answeredAt = Date.now
+
+    init(library: Library, entry: Vault.Entry, mode: StudyMode) {
+        self.library = library
+        self.mode = mode
+        title = entry.set.title
+        vocabulary = entry.set.kind == .vocabulary
+        let active = library.activeCards(in: entry)
+        cards = active
+        bank = QuestionBank(cards: active)
+        prepare()
+    }
+
+    var current: Card? { cards.indices.contains(index) ? cards[index] : nil }
+    var progress: String { "\(index + 1) of \(cards.count)" }
+    var unseen: Int { round == 1 ? max(0, cards.count - index - 1) : 0 }
+    var typingCount: Int { typing.count }
+    var choiceCount: Int { cards.count - index + next.count - unseen - typingCount }
+
+    private func prepare() {
+        response = nil
+        correct = false
+        guard let current, mode == .learn, !typing.contains(current.id) else {
+            options = []
+            return
+        }
+        options = bank.choices(for: current)
+        if options.isEmpty { typing.insert(current.id) }
+    }
+
+    func check(_ text: String) {
+        guard let current, response == nil else { return }
+        answeredAt = .now
+        response = text
+        correct = options.isEmpty
+            ? current.accepts(text, vocabulary: vocabulary, allowTypo: mode == .write)
+            : current.front == text
+    }
+
+    func advance(override: Bool = false, setAside: Bool = false) async throws {
+        guard !saving, let current, response != nil || setAside else { return }
+        saving = true
+        defer { saving = false }
+        let passed = correct || override
+        if setAside {
+            try await library.record(.init(at: .now, card: current.id, kind: .aside))
+            typing.remove(current.id)
+            bank.remove(current.id)
+        } else {
+            // Every active card appears exactly once in the first round.
+            if round == 1 {
+                try await library.record(.init(at: answeredAt, card: current.id, kind: .review(passed ? .good : .again)))
+            }
+            if passed && options.isEmpty {
+                known += 1
+                typing.remove(current.id)
+            } else {
+                if passed { typing.insert(current.id) }
+                next.append(current)
+            }
+        }
+        index += 1
+        if index == cards.count, !next.isEmpty {
+            cards = next
+            next = []
+            round += 1
+            index = 0
+        }
+        prepare()
+    }
+}
+
+@Observable @MainActor
+final class MatchRound {
+    struct Tile: Identifiable {
+        let card: Card
+        let front: Bool
+        var id: String { card.id.rawValue + (front ? ":front" : ":back") }
+        var text: String { front ? card.front : card.back }
+    }
+
+    let tiles: [Tile]
+    private let start = ContinuousClock.now
+    private(set) var selected: Tile?
+    private(set) var matched: Set<CardID> = []
+    private(set) var penalty = 0
+    private(set) var result: Int?
+
+    init(cards: [Card]) {
+        tiles = QuestionBank(cards: cards).matchPairs().flatMap {
+            [Tile(card: $0, front: true), Tile(card: $0, front: false)]
+        }.shuffled()
+    }
+
+    var milliseconds: Int {
+        if let result { return result }
+        let elapsed = start.duration(to: .now).components
+        return (Int(elapsed.seconds) + penalty) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
+    }
+
+    func pick(_ tile: Tile) {
+        guard !matched.contains(tile.card.id) else { return }
+        guard let first = selected else { selected = tile; return }
+        selected = nil
+        if first.id == tile.id { return }
+        if first.card.id == tile.card.id {
+            matched.insert(tile.card.id)
+            if matched.count * 2 == tiles.count { result = milliseconds }
+        } else {
+            penalty += 1
+            selected = tile
+        }
+    }
+}

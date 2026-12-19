@@ -11,10 +11,13 @@ final class Flashcards {
     private(set) var revealedAt: Date?
     private(set) var saving = false
 
-    init(library: Library, entry: Vault.Entry, now: Date = .now) {
+    convenience init(library: Library, entry: Vault.Entry, now: Date = .now) {
+        self.init(library: library, title: entry.set.title, cards: library.activeCards(in: entry, at: now))
+    }
+
+    init(library: Library, title: String, cards: [Card]) {
         self.library = library
-        title = entry.set.title
-        let cards = library.activeCards(in: entry, at: now)
+        self.title = title
         total = cards.count
         remaining = cards[...]
     }

@@ -25,15 +25,17 @@ final class Library {
     private(set) var entries: [Vault.Entry]
     private(set) var schedules: [CardID: CardSchedule]
     private(set) var aside: SetAside
+    private(set) var bestTimes: [String: Int] = [:]
     let scheduler: FSRS
 
     private init(vault: Vault, entries: [Vault.Entry], schedules: [CardID: CardSchedule],
-                 aside: SetAside, scheduler: FSRS) {
+                 aside: SetAside, scheduler: FSRS, events: [LoggedEvent]) {
         self.vault = vault
         self.entries = entries
         self.schedules = schedules
         self.aside = aside
         self.scheduler = scheduler
+        for logged in events { index(logged.event) }
     }
 
     enum FolderError: LocalizedError {
@@ -58,7 +60,7 @@ final class Library {
         let scheduler = FSRS(desiredRetention: 0.9)
         let schedules = scheduler.schedules(in: events)
         let aside = SetAside(events: events)
-        return await Library(vault: vault, entries: entries, schedules: schedules, aside: aside, scheduler: scheduler)
+        return await Library(vault: vault, entries: entries, schedules: schedules, aside: aside, scheduler: scheduler, events: events)
     }
 
     func save(_ set: CardSet, replacing original: Vault.Entry?) async throws -> Vault.Entry {
@@ -77,6 +79,13 @@ final class Library {
         try await Task.detached { try vault.append(event) }.value
         scheduler.apply(event, to: &schedules)
         aside.apply(event)
+        index(event)
+    }
+
+    private func index(_ event: ProgressEvent) {
+        if case let .match(_, name, ms) = event {
+            bestTimes[name] = min(bestTimes[name] ?? .max, ms)
+        }
     }
 
     func activeCards(in entry: Vault.Entry, at now: Date = .now) -> [Card] {

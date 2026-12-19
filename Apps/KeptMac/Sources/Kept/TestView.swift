@@ -1,0 +1,135 @@
+import KeptCore
+import KeptUI
+import SwiftUI
+
+struct TestView: View {
+    let title: String
+    let cards: [Card]
+    let vocabulary: Bool
+    let finish: () -> Void
+    let study: ([Card]) -> Void
+    @State private var questions: [TestQuestion] = []
+    @State private var answers: [CardID: String] = [:]
+    @State private var started = ContinuousClock.now
+    @State private var elapsed: Duration?
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SessionHeader(title: title, mode: elapsed == nil ? "Test" : "Test result",
+                          back: elapsed == nil ? "End test" : "Back to the set", finish: finish) {
+                if elapsed == nil {
+                    Text("\(questions.count) questions")
+                    Button("Submit test") { elapsed = started.duration(to: .now) }.buttonStyle(ActionStyle(primary: true))
+                } else {
+                    Button("New test", action: restart).buttonStyle(ActionStyle())
+                }
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if let elapsed {
+                        results(elapsed)
+                    } else {
+                        Text("Answer in any order. The test does not change the Review schedule.")
+                            .foregroundStyle(Palette.textSecondary)
+                        ForEach(questions.enumerated(), id: \.element.id) { index, question in
+                            panel(question, index: index)
+                        }
+                    }
+                }
+                .frame(maxWidth: 760).padding(.vertical, 28).frame(maxWidth: .infinity)
+            }
+            .id(elapsed != nil)
+        }
+        .background(Palette.inset.ignoresSafeArea()).onAppear(perform: restart)
+    }
+
+    private func restart() {
+        questions = QuestionBank(cards: cards).test(cards: cards, vocabulary: vocabulary)
+        answers = [:]
+        elapsed = nil
+        expanded = false
+        started = .now
+    }
+
+    private func results(_ elapsed: Duration) -> some View {
+        let missed = questions.filter { !$0.accepts(answers[$0.id] ?? "") }
+        let score = questions.count - missed.count
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("\(score)").font(.system(size: 44, weight: .bold)).foregroundStyle(Palette.accentText)
+                    Text("of \(questions.count) correct").font(.title2)
+                    Spacer()
+                    if !missed.isEmpty {
+                        Button("Study the \(missed.count) missed cards") { study(missed.map(\.card)) }
+                            .buttonStyle(ActionStyle(primary: true))
+                    }
+                }
+                HStack {
+                    ForEach(questions) { question in
+                        Capsule().fill(question.accepts(answers[question.id] ?? "") ? Palette.accent : Palette.warnStrong)
+                            .frame(height: 7)
+                    }
+                }
+                Text("\(elapsed.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated))). The test did not change the Review schedule.")
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            .padding(24).panel(radius: 18)
+            if !missed.isEmpty {
+                Text("Not correct  \(missed.count)").fontWeight(.semibold)
+                rows(correct: false)
+            }
+            if score > 0 {
+                Button(expanded ? "Hide correct answers (\(score))" : "Show correct answers (\(score))") { expanded.toggle() }
+                    .foregroundStyle(Palette.accentText)
+                if expanded { rows(correct: true) }
+            }
+        }
+    }
+
+    private func rows(correct: Bool) -> some View {
+        ForEach(questions.enumerated(), id: \.element.id) { index, question in
+            if question.accepts(answers[question.id] ?? "") == correct {
+                panel(question, index: index)
+            }
+        }
+    }
+
+    private func panel(_ question: TestQuestion, index: Int) -> some View {
+        let answer = answers[question.id] ?? ""
+        let item: (label: String, prompt: String, options: [String])
+        switch question.kind {
+        case .choice(let options): item = ("Choice", "Which term means “\(question.card.back)”?", options)
+        case .trueFalse(let definition): item = ("True or false", "“\(question.card.front)” means “\(definition)”.", ["True", "False"])
+        case .written: item = ("Written", "Write the term for “\(question.card.back)”.", [])
+        case .example(let example): item = ("Example", example, [])
+        }
+        return VStack(alignment: .leading, spacing: 14) {
+            Text("\(index + 1) of \(questions.count) - \(item.label)").foregroundStyle(Palette.textSecondary)
+            Text(item.prompt).font(.system(size: 19, weight: .semibold))
+            if elapsed != nil {
+                Text("Your answer  \(answer.isEmpty ? "No answer" : answer)")
+                    .foregroundStyle(question.accepts(answer) ? Palette.accentText : Palette.warnText)
+                Text("Answer  \(question.answer)").fontWeight(.semibold)
+                if case .trueFalse = question.kind { Text(question.card.back) }
+            } else if item.options.isEmpty {
+                TextField("Your answer", text: Binding(get: { answers[question.id] ?? "" }, set: { answers[question.id] = $0 }))
+                    .textFieldStyle(.plain).padding(12).panel(radius: 9)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(item.options, id: \.self) { option in
+                        Button { answers[question.id] = option } label: {
+                            let selected = answer == option
+                            Label(option, systemImage: selected ? "largecircle.fill.circle" : "circle")
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                                .panel(radius: 10, border: selected ? Palette.accent : Palette.border,
+                                       fill: selected ? Palette.accentSoft : Palette.surface)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding(24).panel(radius: 16)
+    }
+}

@@ -6,7 +6,7 @@ struct SetView: View {
     let library: Library
     let entry: Vault.Entry
     let back: () -> Void
-    let study: () -> Void
+    let study: (StudyMode) -> Void
     let edit: (Bool) -> Void
     @State private var showingAside = false
     @State private var restoring = false
@@ -43,16 +43,24 @@ struct SetView: View {
                     } else if stats.active > 0 {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Study this set").fontWeight(.semibold)
-                            Button(action: study) {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "rectangle.on.rectangle")
-                                        .foregroundStyle(.white).frame(width: 32, height: 32)
-                                        .background(Palette.accent, in: .rect(cornerRadius: 8))
-                                    Text("Flashcards").font(.system(size: 14, weight: .semibold))
-                                    Text("Flip the card and grade yourself").font(.system(size: 12))
-                                        .foregroundStyle(Palette.textEmphasis)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
+                                ForEach(StudyMode.allCases, id: \.self) { mode in
+                                    Button { study(mode) } label: {
+                                        let primary = mode == .flashcards
+                                        VStack(alignment: .leading, spacing: 7) {
+                                            Image(systemName: mode.details.icon)
+                                                .foregroundStyle(primary ? Color.white : Palette.accentText)
+                                                .frame(width: 32, height: 32)
+                                                .background(primary ? Palette.accent : Palette.sidebar, in: .rect(cornerRadius: 8))
+                                            Text(mode.rawValue).font(.system(size: 14, weight: .semibold))
+                                            Text(mode.details.description).font(.system(size: 12))
+                                                .foregroundStyle(Palette.textEmphasis).fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+                                        .padding(14).panel(border: primary ? Palette.accent : Palette.border,
+                                                           fill: primary ? Palette.accentSoft : Palette.surface)
+                                    }
                                 }
-                                .padding(14).panel(border: Palette.accent, fill: Palette.accentSoft)
                             }
                         }
                     }

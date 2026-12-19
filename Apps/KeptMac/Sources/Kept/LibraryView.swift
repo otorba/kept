@@ -8,14 +8,23 @@ struct LibraryView: View {
     @State private var selection: Vault.Entry?
     @State private var editing = false
     @State private var addCards = false
-    @State private var session: Flashcards?
+    private enum Session {
+        case cards(Flashcards), practice(Practice), match(Vault.Entry), test(Vault.Entry)
+    }
+    @State private var session: Session?
     @State private var query = ""
 
     var body: some View {
-        if let session {
-            FlashcardsView(session: session) { self.session = nil }
-        } else {
-            browser
+        switch session {
+        case .cards(let cards): FlashcardsView(session: cards) { session = nil }
+        case .practice(let practice): PracticeView(session: practice) { session = nil }
+        case .match(let entry): MatchView(library: library, entry: entry) { session = nil }
+        case .test(let entry):
+            TestView(title: entry.set.title, cards: library.activeCards(in: entry),
+                     vocabulary: entry.set.kind == .vocabulary, finish: { session = nil }) { missed in
+                session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed))
+            }
+        case nil: browser
         }
     }
 
@@ -32,8 +41,13 @@ struct LibraryView: View {
                         addCards = false
                     }
                 } else if let selection {
-                    SetView(library: library, entry: selection, back: { self.selection = nil }, study: {
-                        session = Flashcards(library: library, entry: selection)
+                    SetView(library: library, entry: selection, back: { self.selection = nil }, study: { mode in
+                        switch mode {
+                        case .flashcards: session = .cards(Flashcards(library: library, entry: selection))
+                        case .learn, .write: session = .practice(Practice(library: library, entry: selection, mode: mode))
+                        case .test: session = .test(selection)
+                        case .match: session = .match(selection)
+                        }
                     }) { add in
                         addCards = add
                         editing = true

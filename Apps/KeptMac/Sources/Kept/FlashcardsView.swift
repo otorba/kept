@@ -9,18 +9,11 @@ struct FlashcardsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Button("End session", systemImage: "chevron.left", action: finish)
-                    .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
-                Spacer()
-                Text(session.title).fontWeight(.semibold).lineLimit(1)
-                Text("Flashcards").foregroundStyle(Palette.textSecondary)
-                Spacer()
+            SessionHeader(title: session.title, mode: "Flashcards", finish: finish) {
                 Button("Set aside", systemImage: "archivebox") { answer(nil) }
                     .buttonStyle(ActionStyle())
                 Text("\(session.position) of \(session.total)").monospacedDigit()
             }
-            .padding(.horizontal, 20).frame(height: 52)
             GeometryReader { geo in
                 Capsule().fill(Palette.accent)
                     .frame(width: geo.size.width * CGFloat(session.position) / CGFloat(session.total))

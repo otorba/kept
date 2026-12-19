@@ -101,4 +101,55 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: root.path(percentEncoded: false)))
         #expect(library.entries.isEmpty)
     }
+
+    @Test func practiceOnlySchedulesTheFirstAnswer() async throws {
+        let library = try await makeLibrary()
+        let cards = [Card(id: .random(), front: "one", back: "1"), Card(id: .random(), front: "two", back: "2")]
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let learn = Practice(library: library, entry: entry, mode: .learn)
+        #expect(learn.options.count == 2)
+        learn.check("two")
+        try await learn.advance()
+        learn.check("two")
+        try await learn.advance()
+        #expect(learn.round == 2)
+        learn.check("one")
+        try await learn.advance()
+        #expect(learn.options.isEmpty)
+        learn.check("two")
+        try await learn.advance()
+        learn.check("one")
+        try await learn.advance()
+        #expect(learn.current == nil)
+        let write = Practice(library: library, entry: entry, mode: .write)
+        write.check("wrong")
+        try await write.advance(override: true)
+        write.check("")
+        try await write.advance()
+        write.check("two")
+        try await write.advance()
+        #expect(write.current == nil)
+        let events = try library.vault.readProgress()
+        #expect(events.compactMap(\.event.kind) == [.review(.again), .review(.good), .review(.good), .review(.again)])
+    }
+
+    @Test func matchingPenalizesMissesAndKeepsBestAcrossDevices() async throws {
+        let library = try await makeLibrary()
+        let cards = [Card(id: .random(), front: "one", back: "1"), Card(id: .random(), front: "two", back: "2")]
+        let game = MatchRound(cards: cards)
+        let first = game.tiles[0]
+        let other = try #require(game.tiles.first { $0.card.id != first.card.id })
+        game.pick(first)
+        game.pick(other)
+        #expect(game.penalty == 1)
+        game.pick(other)
+        for tile in game.tiles.sorted(by: { $0.card.id < $1.card.id }) { game.pick(tile) }
+        let ms = try #require(game.result)
+        #expect(ms >= 1000)
+        try await library.record(.match(at: .now, set: "a", ms: ms))
+        let phone = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
+        try await phone.record(.match(at: .now, set: "a", ms: ms + 1000))
+        #expect(phone.bestTimes["a"] == ms)
+        #expect(phone.schedules.isEmpty)
+    }
 }

@@ -53,7 +53,8 @@ extension Card {
 
 /// Distinct terms and definitions prevent ambiguous pairs and multiple right options.
 public struct QuestionBank: Sendable {
-    private let pairs: [Card]
+    private var pairs: [Card]
+    private var indices: [CardID: Int] = [:]
 
     public init(cards: [Card]) {
         var fronts: Set<String> = []
@@ -65,9 +66,19 @@ public struct QuestionBank: Sendable {
             guard !fronts.contains(front), !backs.contains(back) else { continue }
             fronts.insert(front)
             backs.insert(back)
+            indices[card.id] = pairs.count
             pairs.append(card)
         }
         self.pairs = pairs
+    }
+
+    public mutating func remove(_ id: CardID) {
+        guard let index = indices.removeValue(forKey: id) else { return }
+        let last = pairs.removeLast()
+        if index < pairs.count {
+            pairs[index] = last
+            indices[last.id] = index
+        }
     }
 
     public func matchPairs() -> [Card] { Array(pairs.prefix(6)) }
