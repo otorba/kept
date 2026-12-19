@@ -37,7 +37,7 @@ struct TestView: View {
                         }
                     }
                 }
-                .frame(maxWidth: 760).padding(.vertical, 28).frame(maxWidth: .infinity)
+                .frame(maxWidth: 760).padding(.horizontal, compact ? 16 : 0).padding(.vertical, 28).frame(maxWidth: .infinity)
             }
             .id(elapsed != nil)
         }
@@ -57,7 +57,7 @@ struct TestView: View {
         let score = questions.count - missed.count
         return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
+                adaptiveStack {
                     Text("\(score)").font(.system(size: 44, weight: .bold)).foregroundStyle(Palette.accentText)
                     Text("of \(questions.count) correct").font(.title2)
                     Spacer()

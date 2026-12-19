@@ -26,7 +26,7 @@ struct FlashcardsView: View {
                             Button { session.flip() } label: {
                                 face(card)
                                     .multilineTextAlignment(.center)
-                                    .padding(.vertical, 40).padding(.horizontal, 48)
+                                    .padding(.vertical, 40).padding(.horizontal, compact ? 22 : 48)
                                     .frame(maxWidth: .infinity, minHeight: 380)
                                     .panel(radius: 24)
                                     .shadow(color: .black.opacity(0.06), radius: 16, y: 10)
@@ -34,7 +34,7 @@ struct FlashcardsView: View {
                             .accessibilityHint("Flip card")
                             VStack(spacing: 12) {
                                 if let time = session.revealedAt {
-                                    HStack(spacing: 10) {
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: compact ? 2 : 4), spacing: 10) {
                                         ForEach(Grade.allCases, id: \.self) { grade in
                                             gradeButton(grade, interval: session.interval(for: grade, card: card, at: time))
                                         }
@@ -44,11 +44,13 @@ struct FlashcardsView: View {
                                     Button { session.flip() } label: {
                                         HStack(spacing: 10) {
                                             Text("Show answer").font(.system(size: 15, weight: .semibold))
+                                            #if os(macOS)
                                             Text("Space").font(.system(size: 12, weight: .medium))
                                                 .padding(.horizontal, 8).padding(.vertical, 2)
                                                 .background(.white.opacity(0.2), in: .rect(cornerRadius: 6))
+                                            #endif
                                         }
-                                        .foregroundStyle(.white).frame(width: 320, height: 48)
+                                        .foregroundStyle(.white).frame(maxWidth: 320, minHeight: 48)
                                         .background(Palette.accent, in: .rect(cornerRadius: 12))
                                     }
                                     .keyboardShortcut(.space, modifiers: [])
@@ -56,9 +58,9 @@ struct FlashcardsView: View {
                                 }
                             }
                             .foregroundStyle(Palette.textSecondary)
-                            .frame(height: 90, alignment: .top)
+                            .frame(height: compact ? 190 : 90, alignment: .top)
                         }
-                        .frame(maxWidth: 680)
+                        .frame(maxWidth: 680).padding(.horizontal, compact ? 16 : 0)
                         .padding(.vertical, 28)
                         .frame(maxWidth: .infinity, minHeight: geo.size.height)
                     }
@@ -97,7 +99,7 @@ struct FlashcardsView: View {
             VStack(spacing: 3) {
                 Text(String(describing: grade).capitalized)
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
-                Text("\(time) - key \(key)").font(.system(size: 12))
+                Text(compact ? time : "\(time) - key \(key)").font(.system(size: 12))
             }
             .frame(maxWidth: .infinity, minHeight: 58).panel()
         }

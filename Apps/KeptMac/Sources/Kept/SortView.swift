@@ -81,7 +81,7 @@ struct SortView: View {
                         }
                         .multilineTextAlignment(.center).padding(32)
                         .frame(maxWidth: .infinity, minHeight: 320).panel(radius: 24)
-                        HStack(spacing: 12) {
+                        adaptiveStack {
                             option("New to me", "New", .sort(.new), "1")
                             option("I know it a little", "Familiar", .sort(.familiar), "2")
                             option("I know it well", "Set aside", .aside, "3")
@@ -91,7 +91,7 @@ struct SortView: View {
                     } else {
                         Button("Done") { step(nil) }.buttonStyle(ActionStyle(primary: true))
                     }
-                }.frame(maxWidth: 720).padding(.vertical, 56).frame(maxWidth: .infinity)
+                }.frame(maxWidth: 720).padding(.horizontal, compact ? 16 : 0).padding(.vertical, compact ? 12 : 56).frame(maxWidth: .infinity)
             }
         }
         .background(Palette.inset.ignoresSafeArea()).disabled(session.saving).fileAlert($error)
@@ -101,7 +101,7 @@ struct SortView: View {
         Button { step(kind) } label: {
             VStack(spacing: 6) {
                 Text(title).font(.headline)
-                Text("\(session.counts[kind, default: 0]) \(detail) - key \(String(key))").foregroundStyle(Palette.textSecondary)
+                Text(compact ? detail : "\(session.counts[kind, default: 0]) \(detail) - key \(String(key))").foregroundStyle(Palette.textSecondary)
             }
             .frame(maxWidth: .infinity, minHeight: 70).panel()
         }.keyboardShortcut(KeyEquivalent(key), modifiers: [])

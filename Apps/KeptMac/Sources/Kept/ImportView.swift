@@ -24,6 +24,7 @@ struct ImportView: View {
     @State private var kind = SetKind.vocabulary
     @State private var cards: [Card] = []
     @State private var skipped: [String: Int] = [:]
+    @State private var picking = false
     @State private var include = false
     @State private var sort = true
     @State private var busy = false
@@ -43,7 +44,7 @@ struct ImportView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         Text("Where do the cards come from?").bold()
                         HStack(spacing: 12) {
-                            ForEach(Source.allCases, id: \.self) { item in
+                            ForEach(Source.allCases.filter { !compact || $0 != .anki }, id: \.self) { item in
                                 Button { select(item) } label: {
                                     VStack(alignment: .leading, spacing: 6) {
                                         Text(item.rawValue).font(.headline)
@@ -62,8 +63,7 @@ struct ImportView: View {
                                     Text("Copy the prompt").bold()
                                     Spacer()
                                     Button("Copy prompt", systemImage: "doc.on.doc") {
-                                        NSPasteboard.general.clearContents()
-                                        NSPasteboard.general.setString(CardImport.prompt, forType: .string)
+                                        Clipboard.text = CardImport.prompt
                                     }.buttonStyle(ActionStyle())
                                 }
                                 Text(CardImport.prompt).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
@@ -73,10 +73,10 @@ struct ImportView: View {
                             TextEditor(text: $input).font(.system(size: 13, design: .monospaced))
                                 .scrollContentBackground(.hidden).padding(10).frame(height: 148).panel()
                         }
-                        HStack {
+                        adaptiveStack {
                             Button("Choose file", systemImage: "folder", action: choose).buttonStyle(ActionStyle())
                             if source != .anki {
-                                Button("Paste from clipboard") { input = NSPasteboard.general.string(forType: .string) ?? "" }
+                                Button("Paste from clipboard") { input = Clipboard.text }
                                     .buttonStyle(ActionStyle())
                                 Spacer()
                                 Button("Check", action: parse).buttonStyle(ActionStyle(primary: true)).disabled(input.isEmpty)
@@ -87,7 +87,7 @@ struct ImportView: View {
                     }
                     .disabled(saved != nil)
                     if !cards.isEmpty {
-                        HStack {
+                        adaptiveStack {
                             Toggle("Include in Review", isOn: $include)
                             Toggle("Sort after import", isOn: $sort)
                             Spacer()
@@ -96,9 +96,14 @@ struct ImportView: View {
                         }
                     }
                 }
-                .padding(32).frame(maxWidth: 1080)
+                .padding(compact ? 16 : 32).frame(maxWidth: 1080)
             }
         }
+        #if os(iOS)
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .tabSeparatedText]) { result in
+            do { read(try result.get()) } catch { self.error = error.localizedDescription }
+        }
+        #endif
         .onChange(of: input) { cards = []; skipped = [:] }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first, !busy, saved == nil else { return false }
@@ -115,7 +120,7 @@ struct ImportView: View {
                 Text("Skipped \(skipped[reason, default: 0]) • \(reason)").foregroundStyle(Palette.warnText)
             }
             if !cards.isEmpty {
-                HStack {
+                adaptiveStack {
                     TextField("Set name", text: $title).textFieldStyle(.roundedBorder)
                     Picker("Kind", selection: $kind) {
                         ForEach(SetKind.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
@@ -139,27 +144,38 @@ struct ImportView: View {
     }
 
     private func choose() {
+        #if os(iOS)
+        picking = true
+        #else
         let picker = NSOpenPanel()
         picker.allowedContentTypes = source == .anki ? [UTType(filenameExtension: "apkg") ?? .data]
             : source == .json ? [.json] : [.commaSeparatedText, .plainText, .tabSeparatedText]
         if picker.runModal() == .OK, let url = picker.url { read(url) }
+        #endif
     }
 
     private func read(_ url: URL) {
         let ext = url.pathExtension.lowercased()
+        #if os(iOS)
+        guard ext != "apkg" else { error = "Import Anki decks on your Mac."; return }
+        #endif
         select(ext == "apkg" ? .anki : ext == "json" ? .json : .text)
         title = url.deletingPathExtension().lastPathComponent
         busy = true
         Task {
             defer { busy = false }
             do {
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                #if os(macOS)
                 if source == .anki {
                     let result = try await Task.detached { try CardImport.anki(url) }.value
                     cards = result.cards
                     skipped = result.skipped
-                } else {
-                    input = try await Task.detached { try String(contentsOf: url, encoding: .utf8) }.value
+                    return
                 }
+                #endif
+                input = try await Task.detached { try String(contentsOf: url, encoding: .utf8) }.value
             } catch { self.error = error.localizedDescription }
         }
     }

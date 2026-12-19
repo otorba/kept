@@ -20,7 +20,7 @@ struct ReviewSettingsView: View {
             HStack {
                 Text("Review   /   Settings").fontWeight(.semibold)
                 Spacer()
-                Text("Saved in the vault").foregroundStyle(Palette.textSecondary)
+                if !compact { Text("Saved in the vault").foregroundStyle(Palette.textSecondary) }
                 Button("Cancel", action: done).keyboardShortcut(.cancelAction)
                 Button("Done", action: save).buttonStyle(ActionStyle(primary: true))
             }.header()
@@ -71,7 +71,7 @@ struct ReviewSettingsView: View {
                             .foregroundStyle(Palette.textSecondary)
                     }
                 }
-                .padding(32).frame(maxWidth: 920)
+                .padding(compact ? 16 : 32).frame(maxWidth: 920)
             }
         }
         .disabled(saving).fileAlert($error)

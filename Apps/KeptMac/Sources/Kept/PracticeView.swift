@@ -14,12 +14,12 @@ struct SessionHeader<Actions: View>: View {
             Button(back, systemImage: "chevron.left", action: finish)
                 .buttonStyle(ActionStyle()).keyboardShortcut(.cancelAction)
             Spacer()
-            Text(title).fontWeight(.semibold).lineLimit(1)
-            Text(mode).foregroundStyle(Palette.textSecondary)
+            if !compact { Text(title).fontWeight(.semibold).lineLimit(1) }
+            if !compact { Text(mode).foregroundStyle(Palette.textSecondary) }
             Spacer()
-            actions()
+            actions().lineLimit(1).minimumScaleFactor(0.7)
         }
-        .padding(.horizontal, 20).frame(height: 52)
+        .padding(.horizontal, compact ? 12 : 20).frame(height: 52).font(compact ? .footnote : .body)
     }
 }
 
@@ -42,7 +42,7 @@ struct PracticeView: View {
                 if let card = session.current {
                     VStack(spacing: 24) {
                         if session.mode == .learn && session.review == nil {
-                            HStack {
+                            HStack(spacing: compact ? 3 : 8) {
                                 stage("Not seen", count: session.unseen)
                                 Image(systemName: "chevron.right")
                                 stage("Choice", count: session.choiceCount, active: !session.options.isEmpty)
@@ -51,7 +51,7 @@ struct PracticeView: View {
                                 Image(systemName: "chevron.right")
                                 stage("Known", count: session.known)
                             }
-                            .foregroundStyle(Palette.textSecondary)
+                            .foregroundStyle(Palette.textSecondary).font(compact ? .caption2 : .body)
                         }
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Definition").fontWeight(.semibold).foregroundStyle(Palette.textSecondary)
@@ -82,6 +82,7 @@ struct PracticeView: View {
                                 .foregroundStyle(Palette.textSecondary)
                         }
                     }
+                    .padding(.horizontal, compact ? 16 : 0)
                     .frame(maxWidth: session.mode == .learn ? 760 : 680)
                     .padding(.vertical, session.mode == .learn ? 32 : 88)
                     .frame(maxWidth: .infinity)
@@ -93,7 +94,7 @@ struct PracticeView: View {
     }
 
     private func stage(_ title: String, count: Int, active: Bool = false) -> some View {
-        Text("\(title)  **\(count)**").padding(.horizontal, 12).frame(height: 32)
+        Text("\(title)  **\(count)**").padding(.horizontal, compact ? 5 : 12).frame(height: 32)
             .foregroundStyle(active ? Palette.accentText : Palette.textSecondary)
             .panel(radius: 16, border: active ? Palette.accent : Palette.border,
                    fill: active ? Palette.accentSoft : Palette.surface)
@@ -129,7 +130,7 @@ struct PracticeView: View {
                 result(session.correct ? "Correct" : "Answer", text: card.front, right: true)
             }
             if let example = card.example { Text(example).italic().foregroundStyle(Palette.textSecondary) }
-            HStack {
+            adaptiveStack {
                 if !session.correct { Text("The card comes back later in this session.") }
                 else if !session.options.isEmpty && session.review == nil { Text("The card moves to Typing.") }
                 Spacer()

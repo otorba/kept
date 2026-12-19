@@ -34,7 +34,7 @@ struct MatchView: View {
                             Text("Your best time for this set \(clock(best))").foregroundStyle(Palette.textSecondary)
                         }
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 14)], spacing: 14) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 134 : 220), spacing: 14)], spacing: 14) {
                         ForEach(round.tiles) { tile in
                             let done = round.matched.contains(tile.card.id)
                             let active = round.selected?.id == tile.id
@@ -47,7 +47,7 @@ struct MatchView: View {
                                     else { Text(tile.text).font(.system(size: tile.front ? 20 : 15, weight: tile.front ? .bold : .medium)) }
                                 }
                                 .multilineTextAlignment(.center).padding(18)
-                                .frame(maxWidth: .infinity, minHeight: 140)
+                                .frame(maxWidth: .infinity, minHeight: compact ? 100 : 140)
                                 .panel(radius: 18, border: active ? Palette.accent : Palette.border,
                                        fill: active ? Palette.accentSoft : done ? Palette.inset : Palette.surface)
                             }

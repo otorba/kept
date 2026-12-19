@@ -18,8 +18,8 @@ struct SetView: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Button("Library", action: back).foregroundStyle(Palette.textSecondary)
-                Text("/").foregroundStyle(Palette.textSecondary)
-                Text(entry.set.title).fontWeight(.semibold).lineLimit(1)
+                if !compact { Text("/").foregroundStyle(Palette.textSecondary) }
+                if !compact { Text(entry.set.title).fontWeight(.semibold).lineLimit(1) }
                 Spacer()
                 Button("Edit set") { edit(false) }.buttonStyle(ActionStyle())
                 Button("Add cards", systemImage: "plus") { edit(true) }.buttonStyle(ActionStyle(primary: true))
@@ -27,7 +27,7 @@ struct SetView: View {
             .header()
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    HStack {
+                    adaptiveStack {
                         VStack(alignment: .leading, spacing: 6) {
                         Text(entry.set.title).font(.system(size: 26, weight: .bold))
                         Text("\(stats.active) \(stats.active == 1 ? "card" : "cards"). \(entry.set.kind.rawValue.capitalized).")
@@ -49,7 +49,7 @@ struct SetView: View {
                     } else if stats.active > 0 {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Study this set").fontWeight(.semibold)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 150 : 170), spacing: 12)], spacing: 12) {
                                 ForEach(StudyMode.allCases, id: \.self) { mode in
                                     Button { study(mode) } label: {
                                         let primary = mode == .flashcards
@@ -70,7 +70,7 @@ struct SetView: View {
                             }
                         }
                     }
-                    HStack {
+                    adaptiveStack {
                         Text(showingAside ? "Set aside" : "Cards").fontWeight(.semibold)
                         Spacer()
                         if showingAside && stats.active < entry.set.cards.count {
@@ -83,6 +83,7 @@ struct SetView: View {
                         .pickerStyle(.segmented).labelsHidden().fixedSize()
                     }
                     LazyVStack(spacing: 0) {
+                        #if os(macOS)
                         HStack(spacing: 14) {
                             Text("Term").frame(maxWidth: .infinity, alignment: .leading)
                             Text("Definition").frame(maxWidth: .infinity, alignment: .leading)
@@ -97,6 +98,7 @@ struct SetView: View {
                         }
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 16).padding(.vertical, 10)
+                        #endif
                         ForEach(entry.set.cards) { card in
                             let mark = library.mark(for: card.id, at: now)
                             if (mark != nil) == showingAside {
@@ -106,7 +108,7 @@ struct SetView: View {
                     }
                     .panel()
                 }
-                .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
+                .padding(.horizontal, compact ? 16 : 32).padding(.vertical, 28).frame(maxWidth: 1080)
             }
         }
         .disabled(saving)
@@ -142,11 +144,13 @@ struct SetView: View {
     private func cardRow(_ card: Card, mark: SetAside.Mark?) -> some View {
         let schedule = library.schedules[card.id]
         let level = schedule?.level ?? .new
-        return HStack(spacing: 14) {
+        return adaptiveStack(spacing: 8) {
             Text(card.front).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
             Text(card.back).frame(maxWidth: .infinity, alignment: .leading)
             if let mark {
+                if compact { Text("Set aside on").font(.caption) }
                 Text(mark.since, style: .date).frame(width: 95, alignment: .leading)
+                if compact { Text("One check on").font(.caption) }
                 Text(mark.returnsAt?.formatted(date: .abbreviated, time: .omitted) ?? "—")
                     .frame(width: 95, alignment: .leading)
                 Button("Restore") { restore([card]) }.buttonStyle(ActionStyle()).frame(width: 76)

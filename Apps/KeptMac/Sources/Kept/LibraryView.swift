@@ -85,50 +85,73 @@ struct LibraryView: View {
 
     private func browser(_ plan: ReviewPlan) -> some View {
         let groups = Dictionary(grouping: library.entries, by: \.set.kind)
+        #if os(iOS)
+        return VStack(spacing: 0) {
+            content(groups, plan: plan)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if !editing && selection == nil && page != .importing && page != .settings {
+                HStack {
+                    sidebarButton("Library", entry: nil)
+                    sidebarButton("Review", entry: nil, page: .review)
+                    sidebarButton("Settings", entry: nil, page: .vault)
+                }
+                .font(.subheadline).padding(10).background(Palette.surface)
+            }
+        }
+        .background(Palette.window.ignoresSafeArea())
+        #else
         return HStack(spacing: 0) {
             sidebar(groups, plan: plan).disabled(editing || page == .settings || page == .importing)
             Palette.border.frame(width: 1)
-            Group {
-                if page == .vault {
-                    VaultView(library: library, close: close)
-                } else if page == .importing {
-                    ImportView(library: library) { entry, sort in
-                        page = .library
-                        selection = entry
-                        if sort, let entry { session = .sort(SortSession(library: library, entry: entry)) }
-                    }
-                } else if page == .review {
-                    ReviewView(library: library, plan: plan, settings: { page = .settings }, start: startReview)
-                } else if page == .settings {
-                    ReviewSettingsView(library: library) { page = .review }
-                } else if editing {
-                    SetEditor(library: library, original: selection, addCards: addCards) { entry in
-                        selection = entry
-                        editing = false
-                        addCards = false
-                    }
-                } else if let selection {
-                    SetView(library: library, entry: selection, back: { self.selection = nil }, study: { mode in
-                        switch mode {
-                        case .flashcards: session = .cards(Flashcards(library: library, entry: selection))
-                        case .learn, .write: session = .practice(Practice(library: library, entry: selection, mode: mode))
-                        case .test: session = .test(selection)
-                        case .match: session = .match(selection)
-                        }
-                    }) { add in
-                        addCards = add
-                        editing = true
-                    }
-                    .id(selection.id)
-                } else {
-                    overview(groups, plan: plan)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            content(groups, plan: plan)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .background(Palette.window.ignoresSafeArea())
+        #endif
     }
 
+    @ViewBuilder private func content(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
+        if page == .vault {
+            #if os(macOS)
+            VaultView(library: library, close: close)
+            #else
+            PhoneSettings(library: library, review: { page = .settings }, showImport: { page = .importing }, close: close)
+            #endif
+        } else if page == .importing {
+            ImportView(library: library) { entry, sort in
+                page = .library
+                selection = entry
+                if sort, let entry { session = .sort(SortSession(library: library, entry: entry)) }
+            }
+        } else if page == .review {
+            ReviewView(library: library, plan: plan, settings: { page = .settings }, start: startReview)
+        } else if page == .settings {
+            ReviewSettingsView(library: library) { page = .review }
+        } else if editing {
+            SetEditor(library: library, original: selection, addCards: addCards) { entry in
+                selection = entry
+                editing = false
+                addCards = false
+            }
+        } else if let selection {
+            SetView(library: library, entry: selection, back: { self.selection = nil }, study: { mode in
+                switch mode {
+                case .flashcards: session = .cards(Flashcards(library: library, entry: selection))
+                case .learn, .write: session = .practice(Practice(library: library, entry: selection, mode: mode))
+                case .test: session = .test(selection)
+                case .match: session = .match(selection)
+                }
+            }) { add in
+                addCards = add
+                editing = true
+            }
+            .id(selection.id)
+        } else {
+            overview(groups, plan: plan)
+        }
+    }
+
+    #if os(macOS)
     private func sidebar(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
         VStack(spacing: 18) {
             HStack(spacing: 6) {
@@ -176,9 +199,11 @@ struct LibraryView: View {
         .background(Palette.sidebar.ignoresSafeArea())
     }
 
+    #endif
+
     private func sidebarButton(_ title: String, entry: Vault.Entry?, page destination: Page = .library, count: Int = 0) -> some View {
         let icon = switch destination {
-        case .vault: "folder"
+        case .vault: compact ? "gearshape" : "folder"
         case .importing: "square.and.arrow.down"
         case .review: "clock"
         default: "square.3.layers.3d"
@@ -208,7 +233,7 @@ struct LibraryView: View {
     private func overview(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("Library").font(.system(size: 15, weight: .semibold))
+                if !compact { Text("Library").font(.system(size: 15, weight: .semibold)) }
                 Spacer()
                 HStack {
                     Image(systemName: "magnifyingglass")
@@ -218,15 +243,23 @@ struct LibraryView: View {
                     }
                 }
                 .foregroundStyle(Palette.textSecondary)
-                .padding(.horizontal, 10).frame(width: 260, height: 32).panel(radius: 8)
+                .padding(.horizontal, 10).frame(maxWidth: 260, minHeight: compact ? 40 : 32).panel(radius: 8)
+                #if os(macOS)
                 Button("Import", systemImage: "square.and.arrow.down") { page = .importing }
                     .buttonStyle(ActionStyle())
+                #endif
                 Button("New set", systemImage: "plus") { editing = true }
                     .buttonStyle(ActionStyle(primary: true)).keyboardShortcut("n")
             }
             .header()
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 24) {
+                    if compact {
+                        VStack(alignment: .leading) {
+                            Text(library.vault.root.lastPathComponent).font(.footnote).foregroundStyle(Palette.textSecondary)
+                            Text("Library").font(.largeTitle.bold())
+                        }
+                    }
                     ForEach(library.entries) { entry in
                         if library.settings.sorting.contains(entry.id) && query.isEmpty {
                             let sorted = entry.set.cards.count { library.progress.placements[$0.id] != nil }
@@ -269,15 +302,15 @@ struct LibraryView: View {
                                     Text(results.count == 1 ? "1 set" : "\(results.count) sets")
                                         .foregroundStyle(Palette.textSecondary)
                                     Spacer()
-                                    StrengthLegend()
+                                    if !compact { StrengthLegend() }
                                 }
-                                grid(results, plan: plan, showNew: kind == .general && query.isEmpty)
+                                grid(results, plan: plan, showNew: !compact && kind == .general && query.isEmpty)
                             }
                         }
                     }
-                    if groups[.general] == nil && query.isEmpty { grid([], plan: plan, showNew: true) }
+                    if groups[.general] == nil && query.isEmpty && (!compact || groups.isEmpty) { grid([], plan: plan, showNew: true) }
                 }
-                .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
+                .padding(.horizontal, compact ? 16 : 32).padding(.vertical, 22).frame(maxWidth: 1080)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

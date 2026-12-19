@@ -9,7 +9,7 @@ extension View {
     }
 
     func header() -> some View {
-        padding(.horizontal, 32).frame(height: 52)
+        padding(.horizontal, compact ? 16 : 32).frame(height: 52)
             .overlay(alignment: .bottom) { Palette.border.frame(height: 1) }
     }
 }
@@ -21,7 +21,7 @@ struct ActionStyle: ButtonStyle {
         configuration.label
             .fontWeight(primary ? .semibold : .medium)
             .foregroundStyle(primary ? Color.white : Palette.textPrimary)
-            .padding(.horizontal, 12).frame(height: 32)
+            .padding(.horizontal, 12).frame(minHeight: compact ? 42 : 32)
             .panel(radius: 8, border: primary ? Palette.accent : Palette.border,
                    fill: primary ? Palette.accent : Palette.surface)
             .opacity(configuration.isPressed ? 0.7 : 1)
@@ -65,9 +65,9 @@ struct StrengthLegend: View {
     var stats: SetStats?
 
     var body: some View {
-        HStack(spacing: 15) {
+        HStack(spacing: compact ? 6 : 15) {
             ForEach(Level.allCases, id: \.self) { level in
-                HStack(spacing: 5) {
+                HStack(spacing: 3) {
                     RoundedRectangle(cornerRadius: 2).fill(level.color).frame(width: 8, height: 8)
                     if let stats {
                         Text("\(stats.counts[level, default: 0])").fontWeight(.semibold)
@@ -76,6 +76,52 @@ struct StrengthLegend: View {
                 }
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: compact ? 11 : 12)).minimumScaleFactor(0.75)
+    }
+}
+
+extension View {
+    func fileAlert(_ message: Binding<String?>) -> some View {
+        alert("Kept", isPresented: Binding(get: { message.wrappedValue != nil },
+                                           set: { if !$0 { message.wrappedValue = nil } })) {
+            Button("OK") { message.wrappedValue = nil }
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
+}
+
+#if os(iOS)
+let compact = true
+#else
+let compact = false
+#endif
+
+/// Stack controls vertically on the phone without changing focus or view identity.
+@MainActor
+func adaptiveStack<Content: View>(spacing: CGFloat = 12, @ViewBuilder content: () -> Content) -> some View {
+    let layout = compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+        : AnyLayout(HStackLayout(spacing: spacing))
+    return layout { content() }
+}
+
+@MainActor
+enum Clipboard {
+    static var text: String {
+        get {
+            #if os(macOS)
+            NSPasteboard.general.string(forType: .string) ?? ""
+            #else
+            UIPasteboard.general.string ?? ""
+            #endif
+        }
+        set {
+            #if os(macOS)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(newValue, forType: .string)
+            #else
+            UIPasteboard.general.string = newValue
+            #endif
+        }
     }
 }

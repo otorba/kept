@@ -1,0 +1,59 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 77;
+    objects = {
+        101010101010101010101001 = {
+            isa = PBXProject;
+            attributes = { LastUpgradeCheck = 2700; };
+            buildConfigurationList = 101010101010101010101002;
+            compatibilityVersion = "Xcode 16.0";
+            developmentRegion = en;
+            knownRegions = (en, Base);
+            mainGroup = 101010101010101010101003;
+            packageReferences = (101010101010101010101020, 101010101010101010101021);
+            preferredProjectObjectVersion = 77;
+            productRefGroup = 101010101010101010101004;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (101010101010101010101005);
+        };
+        101010101010101010101002 = { isa = XCConfigurationList; buildConfigurations = (101010101010101010101010, 101010101010101010101011); defaultConfigurationName = Release; };
+        101010101010101010101003 = { isa = PBXGroup; children = (101010101010101010101018, 101010101010101010101006, 101010101010101010101007, 101010101010101010101004); sourceTree = "<group>"; };
+        101010101010101010101004 = { isa = PBXGroup; children = (101010101010101010101008); name = Products; sourceTree = "<group>"; };
+        101010101010101010101005 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 101010101010101010101009;
+            buildPhases = (101010101010101010101014, 101010101010101010101015, 101010101010101010101016);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (101010101010101010101006, 101010101010101010101007);
+            name = Kept;
+            packageProductDependencies = (101010101010101010101022, 101010101010101010101023);
+            productName = Kept;
+            productReference = 101010101010101010101008;
+            productType = "com.apple.product-type.application";
+        };
+        101010101010101010101006 = { isa = PBXFileSystemSynchronizedRootGroup; path = Kept; sourceTree = "<group>"; };
+        101010101010101010101007 = { isa = PBXFileSystemSynchronizedRootGroup; exceptions = (101010101010101010101017); path = ../KeptMac/Sources/Kept; sourceTree = "<group>"; };
+        101010101010101010101008 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = Kept.app; sourceTree = BUILT_PRODUCTS_DIR; };
+        101010101010101010101009 = { isa = XCConfigurationList; buildConfigurations = (101010101010101010101012, 101010101010101010101013); defaultConfigurationName = Release; };
+        101010101010101010101010 = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; }; };
+        101010101010101010101011 = { isa = XCBuildConfiguration; name = Release; buildSettings = { SWIFT_COMPILATION_MODE = wholemodule; }; };
+        101010101010101010101012 = { isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = 101010101010101010101018; buildSettings = {}; };
+        101010101010101010101013 = { isa = XCBuildConfiguration; name = Release; baseConfigurationReference = 101010101010101010101018; buildSettings = {}; };
+        101010101010101010101014 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        101010101010101010101015 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (101010101010101010101024, 101010101010101010101025); runOnlyForDeploymentPostprocessing = 0; };
+        101010101010101010101016 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        101010101010101010101017 = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (KeptApp.swift, WelcomeView.swift, VaultView.swift); target = 101010101010101010101005; };
+        101010101010101010101018 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Kept.xcconfig; sourceTree = SOURCE_ROOT; };
+        101010101010101010101020 = { isa = XCLocalSwiftPackageReference; relativePath = ../../Packages/KeptCore; };
+        101010101010101010101021 = { isa = XCLocalSwiftPackageReference; relativePath = ../../Packages/KeptUI; };
+        101010101010101010101022 = { isa = XCSwiftPackageProductDependency; package = 101010101010101010101020; productName = KeptCore; };
+        101010101010101010101023 = { isa = XCSwiftPackageProductDependency; package = 101010101010101010101021; productName = KeptUI; };
+        101010101010101010101024 = { isa = PBXBuildFile; productRef = 101010101010101010101022; };
+        101010101010101010101025 = { isa = PBXBuildFile; productRef = 101010101010101010101023; };
+    };
+    rootObject = 101010101010101010101001;
+}

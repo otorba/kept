@@ -32,7 +32,7 @@ struct SetEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                Text("Library   /").foregroundStyle(Palette.textSecondary)
+                if !compact { Text("Library   /").foregroundStyle(Palette.textSecondary) }
                 Text(original == nil ? "New set" : "Edit set").fontWeight(.semibold)
                 Spacer()
                 Button("Cancel") { finish(saved ?? original) }.keyboardShortcut(.cancelAction)
@@ -42,7 +42,7 @@ struct SetEditor: View {
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        HStack(alignment: .bottom, spacing: 24) {
+                        adaptiveStack(spacing: 14) {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Set name").font(.caption).foregroundStyle(Palette.textSecondary)
                                 TextField("Set name", text: $draft.title)
@@ -60,18 +60,19 @@ struct SetEditor: View {
                                 .labelsHidden().pickerStyle(.segmented).controlSize(.large).frame(width: 210, height: 44)
                             }
                         }
-                        HStack {
+                        adaptiveStack {
                             Text("Cards").fontWeight(.semibold)
                             Spacer()
                             Toggle("Include in Review", isOn: $include)
                             Button("Paste many cards") {
                                 do {
-                                    let rows = try CardImport.delimited(NSPasteboard.general.string(forType: .string) ?? "")
+                                    let rows = try CardImport.delimited(Clipboard.text)
                                     draft.cards.insert(contentsOf: rows, at: draft.cards.count - 1)
                                 } catch { self.error = error.localizedDescription }
                             }.buttonStyle(ActionStyle())
                         }
                         LazyVStack(spacing: 0) {
+                            #if os(macOS)
                             HStack(spacing: 12) {
                                 Color.clear.frame(width: 36, height: 1)
                                 Text("Term").frame(maxWidth: .infinity, alignment: .leading)
@@ -83,15 +84,18 @@ struct SetEditor: View {
                             }
                             .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.textSecondary)
                             .padding(12)
+                            #endif
                             ForEach(draft.cards.enumerated(), id: \.element.id) { index, card in
                                 row(index, card: $draft.cards[index]).id(card.id)
                             }
                         }
                         .panel()
+                        #if os(macOS)
                         Text("Press Tab to go to the next field. Press Return in the last field to add the card.")
                             .foregroundStyle(Palette.textSecondary)
+                        #endif
                     }
-                    .padding(.horizontal, 32).padding(.vertical, 28).frame(maxWidth: 1080)
+                    .padding(.horizontal, compact ? 16 : 32).padding(.vertical, 28).frame(maxWidth: 1080)
                 }
                 .onAppear {
                     if addCards, let last = draft.cards.last {
@@ -111,7 +115,7 @@ struct SetEditor: View {
     private func row(_ index: Int, card: Binding<Card>) -> some View {
         let id = card.wrappedValue.id
         let last = index == draft.cards.count - 1
-        return HStack(spacing: 12) {
+        return adaptiveStack {
             Text(last ? "New" : "\(index + 1)").foregroundStyle(Palette.textSecondary).frame(width: 36)
             TextField("Term", text: card.front).fontWeight(.semibold)
                 .focused($focus, equals: .front(id)).onSubmit { focus = .back(id) }
@@ -127,9 +131,17 @@ struct SetEditor: View {
             Button(last ? "Add card" : "Delete card", systemImage: last ? "plus" : "xmark") {
                 if last { advance(index) } else { draft.cards.remove(at: index) }
             }
-            .labelStyle(.iconOnly).frame(width: 28, height: 28).foregroundStyle(Palette.accentText)
+            #if os(macOS)
+            .labelStyle(.iconOnly).frame(width: 28, height: 28)
+            #endif
+            .foregroundStyle(Palette.accentText)
         }
-        .textFieldStyle(.plain).padding(.horizontal, 12).padding(.vertical, 9)
+        #if os(macOS)
+        .textFieldStyle(.plain)
+        #else
+        .textFieldStyle(.roundedBorder)
+        #endif
+        .padding(.horizontal, 12).padding(.vertical, 9)
         .overlay(alignment: .top) { Palette.fill.frame(height: 1) }
     }
 

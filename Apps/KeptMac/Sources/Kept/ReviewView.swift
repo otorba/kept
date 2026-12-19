@@ -40,7 +40,7 @@ struct ReviewView: View {
             .header()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    HStack(spacing: 24) {
+                    adaptiveStack(spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(plan.cards.count)").font(.system(size: 54, weight: .bold)).foregroundStyle(Palette.accentText)
                             Text("cards ready today").font(.title2.bold())
@@ -52,7 +52,7 @@ struct ReviewView: View {
                             .disabled(plan.cards.isEmpty).opacity(plan.cards.isEmpty ? 0.45 : 1)
                     }
                     .padding(24).panel(radius: 16)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: 18)], spacing: 18) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 270 : 360), spacing: 18)], spacing: 18) {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Today from \(plan.counts.count) sets").fontWeight(.semibold)
                             let highest = plan.counts.values.max() ?? 1
@@ -92,14 +92,14 @@ struct ReviewView: View {
                         StrengthLegend(stats: plan.stats)
                     }
                     .padding(20).panel()
-                    HStack(spacing: 24) {
+                    adaptiveStack(spacing: 18) {
                         Text("\(library.settings.reviews) reviews each day")
                         Text("\(library.settings.newCards) new cards each day")
                         Text(library.settings.mixed ? "Sets are mixed" : "Set by set")
                     }
                     .foregroundStyle(Palette.textSecondary)
                 }
-                .padding(32).frame(maxWidth: 1080)
+                .padding(compact ? 14 : 32).frame(maxWidth: 1080)
             }
         }
     }
@@ -154,7 +154,7 @@ struct SummaryView: View {
                     }
                 }
             }
-            .frame(maxWidth: 760).padding(40).frame(maxWidth: .infinity)
+            .frame(maxWidth: 760).padding(compact ? 16 : 40).frame(maxWidth: .infinity)
         }
         .background(Palette.inset.ignoresSafeArea())
     }
