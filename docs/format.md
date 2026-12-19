@@ -18,8 +18,19 @@ cache, but only one it can rebuild from the vault.
 { "format": "kept-vault/1" }
 ```
 
-`format` is required. A reader rejects a vault whose `format` it does not know. Settings will be added here
-when the settings screens are built.
+`format` is required. A reader rejects a vault whose `format` it does not know. The optional
+`settings` string is Base64 of UTF-8 JSON compressed with Foundation's `.zlib` algorithm. The
+decompressed object has these fields. A vault without `settings` uses these defaults.
+
+```json
+{"reviews":40,"newCards":10,"target":90,"mixed":true,"questions":"automatic",
+ "included":[],"bringsBack":true,"reminder":false,"minuteOfDay":510,"sorting":[]}
+```
+
+`included` and `sorting` hold set file names without extensions. The latter records an import
+for which Sort has started, even before the first answer. A completed Sort needs no queue entry
+when all cards have a placement. Limits are nonnegative, target is 85, 90 or 95 and questions
+are `automatic`, `flashcards` or `typing`. An unreadable settings payload blocks loading and saving.
 
 ## Set file: `flashcards/1`
 

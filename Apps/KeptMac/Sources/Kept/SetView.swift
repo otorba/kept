@@ -92,7 +92,7 @@ struct SetView: View {
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.textSecondary)
                         .padding(.horizontal, 16).padding(.vertical, 10)
                         ForEach(entry.set.cards) { card in
-                            let mark = library.aside.mark(for: card.id, at: now, bringsBack: true)
+                            let mark = library.mark(for: card.id, at: now)
                             if (mark != nil) == showingAside {
                                 cardRow(card, mark: mark)
                             }
@@ -113,7 +113,7 @@ struct SetView: View {
             defer { restoring = false }
             do {
                 let now = Date.now
-                for card in cards where library.aside.mark(for: card.id, at: now, bringsBack: true) != nil {
+                for card in cards where library.mark(for: card.id, at: now) != nil {
                     try await library.record(ProgressEvent(at: now, card: card.id, kind: .restore))
                 }
                 if library.stats(for: entry, at: now).active == entry.set.cards.count { showingAside = false }

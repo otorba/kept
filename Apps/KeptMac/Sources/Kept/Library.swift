@@ -23,19 +23,18 @@ struct SetStats {
 final class Library {
     let vault: Vault
     private(set) var entries: [Vault.Entry]
-    private(set) var schedules: [CardID: CardSchedule]
-    private(set) var aside: SetAside
-    private(set) var bestTimes: [String: Int] = [:]
-    let scheduler: FSRS
+    private(set) var progress: StudyProgress
+    private(set) var settings: ReviewSettings
+    var scheduler: FSRS { settings.scheduler }
+    var schedules: [CardID: CardSchedule] { progress.schedules }
+    var aside: SetAside { progress.aside }
+    var bestTimes: [String: Int] { progress.bestTimes }
 
-    private init(vault: Vault, entries: [Vault.Entry], schedules: [CardID: CardSchedule],
-                 aside: SetAside, scheduler: FSRS, events: [LoggedEvent]) {
+    private init(vault: Vault, entries: [Vault.Entry], settings: ReviewSettings, progress: StudyProgress) {
         self.vault = vault
         self.entries = entries
-        self.schedules = schedules
-        self.aside = aside
-        self.scheduler = scheduler
-        for logged in events { index(logged.event) }
+        self.settings = settings
+        self.progress = progress
     }
 
     enum FolderError: LocalizedError {
@@ -55,12 +54,27 @@ final class Library {
         } else {
             vault = try Vault(opening: folder, device: device)
         }
+        let settings = try vault.readSettings()
         let entries = try vault.readSets()
-        let events = try vault.readProgress()
-        let scheduler = FSRS(desiredRetention: 0.9)
-        let schedules = scheduler.schedules(in: events)
-        let aside = SetAside(events: events)
-        return await Library(vault: vault, entries: entries, schedules: schedules, aside: aside, scheduler: scheduler, events: events)
+        let progress = try StudyProgress(events: vault.readProgress(), scheduler: settings.scheduler)
+        return await Library(vault: vault, entries: entries, settings: settings, progress: progress)
+    }
+
+    func update(_ next: ReviewSettings) async throws {
+        let vault = vault
+        let previous = settings
+        let rebuilt = try await Task.detached {
+            let progress = next.target == previous.target ? nil :
+                try StudyProgress(events: vault.readProgress(), scheduler: next.scheduler)
+            try vault.saveSettings(next, replacing: previous)
+            return progress
+        }.value
+        if let rebuilt { progress = rebuilt }
+        settings = next
+    }
+
+    func reviewPlan(at now: Date = .now) -> ReviewPlan {
+        progress.plan(entries: entries, settings: settings, at: now)
     }
 
     func save(_ set: CardSet, replacing original: Vault.Entry?) async throws -> Vault.Entry {
@@ -77,24 +91,20 @@ final class Library {
     func record(_ event: ProgressEvent) async throws {
         let vault = vault
         try await Task.detached { try vault.append(event) }.value
-        scheduler.apply(event, to: &schedules)
-        aside.apply(event)
-        index(event)
+        progress.apply(event, scheduler: scheduler)
     }
 
-    private func index(_ event: ProgressEvent) {
-        if case let .match(_, name, ms) = event {
-            bestTimes[name] = min(bestTimes[name] ?? .max, ms)
-        }
+    func mark(for id: CardID, at now: Date) -> SetAside.Mark? {
+        aside.mark(for: id, at: now, bringsBack: settings.bringsBack)
     }
 
     func activeCards(in entry: Vault.Entry, at now: Date = .now) -> [Card] {
-        entry.set.cards.filter { aside.mark(for: $0.id, at: now, bringsBack: true) == nil }
+        entry.set.cards.filter { mark(for: $0.id, at: now) == nil }
     }
 
     func stats(for entry: Vault.Entry, at now: Date) -> SetStats {
         var stats = SetStats()
-        for card in entry.set.cards where aside.mark(for: card.id, at: now, bringsBack: true) == nil {
+        for card in entry.set.cards where mark(for: card.id, at: now) == nil {
             let schedule = schedules[card.id]
             stats.active += 1
             stats.counts[schedule?.level ?? .new, default: 0] += 1

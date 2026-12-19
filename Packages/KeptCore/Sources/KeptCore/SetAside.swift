@@ -27,6 +27,8 @@ public struct SetAside: Sendable {
             }
         case .restore:
             marks.removeValue(forKey: id)
+        case .review where needsCheck(id, at: event.at):
+            marks.removeValue(forKey: id)
         case .review, .sort:
             break
         }
@@ -36,6 +38,11 @@ public struct SetAside: Sendable {
         guard let mark = marks[card] else { return nil }
         if bringsBack, let check = mark.returnsAt, now >= check { return nil }
         return mark
+    }
+
+    public func needsCheck(_ card: CardID, at now: Date) -> Bool {
+        guard let check = marks[card]?.returnsAt else { return false }
+        return check <= now
     }
 
     public static func cards(in events: [LoggedEvent], at now: Date, bringsBack: Bool) -> Set<CardID> {

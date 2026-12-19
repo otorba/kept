@@ -170,4 +170,51 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(throws: Vault.LibraryError.self) { try vault.save(original, replacing: nil) }
         #expect(try vault.readSets().map(\.set) == [edited])
     }
+
+    @Test func settingsAreCompressedAndConflictingChangesAreRejected() throws {
+        let vault = try makeVault()
+        let initial = try vault.readSettings()
+        #expect(initial == ReviewSettings())
+        var changed = initial
+        changed.target = 95
+        changed.included = ["verbs"]
+        try vault.saveSettings(changed, replacing: initial)
+        let text = try String(contentsOf: vault.vaultFile, encoding: .utf8)
+        #expect(!text.contains("verbs"))
+        #expect(try vault.readSettings() == changed)
+        #expect(throws: Vault.SettingsError.changed) { try vault.saveSettings(initial, replacing: initial) }
+        try Data(#"{"format":"kept-vault/1","settings":"bad"}"#.utf8).write(to: vault.vaultFile)
+        #expect(throws: Vault.SettingsError.invalid) { try vault.readSettings() }
+    }
+
+    @Test func reviewUsesLocalFourAMAndCountsEachCardOnce() throws {
+        let vault = try makeVault()
+        var settings = ReviewSettings()
+        settings.newCards = 2
+        settings.reviews = 1
+        settings.mixed = false
+        let cards = (0..<7).map { Card(id: card("v\($0)"), front: "word", back: "definition") }
+        let entry = try vault.save(CardSet(title: "Words", kind: .general, cards: cards), replacing: nil)
+        let other = try vault.save(CardSet(title: "More", kind: .general, cards: [
+            Card(id: card("other"), front: "more", back: "questions")]), replacing: nil)
+        settings.included.insert(entry.id)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let start = date("2026-12-19T04:00:00.000Z")
+        var progress = StudyProgress(events: [], scheduler: settings.scheduler)
+        for c in cards.prefix(2) {
+            progress.apply(.init(at: start - 30 * 86400, card: c.id, kind: .review(.easy)), scheduler: settings.scheduler)
+        }
+        progress.apply(.init(at: start - 1, card: cards[2].id, kind: .aside), scheduler: settings.scheduler)
+        for i in 0...1 {
+            progress.apply(.init(at: start + Double(i), card: cards[3].id, kind: .review(.good)), scheduler: settings.scheduler)
+        }
+        let plan = progress.plan(entries: [other, entry], settings: settings, at: start + 5, calendar: calendar)
+        #expect(plan.cards.map(\.id) == [cards[0].id, cards[4].id])
+        #expect(plan.days[0] == start)
+        #expect(plan.counts == [entry.id: 2])
+        #expect(plan.forecast[2] == 1)
+        let late = progress.plan(entries: [entry], settings: settings, at: start + 86399, calendar: calendar)
+        #expect(late.days[0] == start)
+    }
 }

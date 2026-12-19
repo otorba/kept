@@ -33,15 +33,18 @@ public struct Vault: Sendable {
         try validateHeader()
     }
 
-    private func validateHeader() throws {
+    @discardableResult
+    func validateHeader() throws -> [String: Any] {
         let data: Data
         do {
             data = try Data(contentsOf: vaultFile)
         } catch {
             throw OpenError.missingVaultFile
         }
-        let header = try? JSONDecoder().decode(VaultHeader.self, from: data)
-        guard header?.format == Self.format else { throw OpenError.unknownFormat(header?.format) }
+        let header = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let format = header?["format"] as? String
+        guard let header, format == Self.format else { throw OpenError.unknownFormat(format) }
+        return header
     }
 
     /// Creates the vault layout in `root`. Files already there are kept.
@@ -207,8 +210,4 @@ public struct Vault: Sendable {
         }
         return ProgressLog.merge(logs)
     }
-}
-
-private struct VaultHeader: Decodable {
-    var format: String?
 }
