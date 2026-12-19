@@ -19,7 +19,7 @@ struct TestView: View {
             SessionHeader(title: title, mode: elapsed == nil ? "Test" : "Test result",
                           back: elapsed == nil ? "End test" : "Back to the set", finish: finish) {
                 if elapsed == nil {
-                    Text("\(questions.count) questions")
+                    Text("^[\(questions.count) questions](inflect: true)")
                     Button("Submit test") { elapsed = started.duration(to: .now) }.buttonStyle(ActionStyle(primary: true))
                 } else {
                     Button("New test", action: restart).buttonStyle(ActionStyle())
@@ -62,7 +62,7 @@ struct TestView: View {
                     Text("of \(questions.count) correct").font(.title2)
                     Spacer()
                     if !missed.isEmpty {
-                        Button("Study the \(missed.count) missed cards") { study(missed.map(\.card)) }
+                        Button("Study the ^[\(missed.count) missed cards](inflect: true)") { study(missed.map(\.card)) }
                             .buttonStyle(ActionStyle(primary: true))
                     }
                 }

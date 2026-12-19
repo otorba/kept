@@ -28,8 +28,8 @@ struct VaultView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("What is in the folder").bold()
                         line("vault.json", "Vault format and shared settings")
-                        line("sets/", "\(library.entries.count) sets")
-                        line("progress/", "\(logs.count) device logs")
+                        line("sets/", library.entries.count == 1 ? "1 set" : "\(library.entries.count) sets")
+                        line("progress/", logs.count == 1 ? "1 device log" : "\(logs.count) device logs")
                         line("media/", "Images and audio")
                         line("backups/", "Daily copies of sets and progress")
                     }

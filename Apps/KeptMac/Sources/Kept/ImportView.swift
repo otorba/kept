@@ -115,7 +115,7 @@ struct ImportView: View {
 
     private var preview: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(cards.count) cards found").font(.headline)
+            Text("^[\(cards.count) cards](inflect: true) found").font(.headline)
             ForEach(skipped.keys.sorted(), id: \.self) { reason in
                 Text("Skipped \(skipped[reason, default: 0]) • \(reason)").foregroundStyle(Palette.warnText)
             }
@@ -129,7 +129,7 @@ struct ImportView: View {
                 ForEach(cards.prefix(3)) { card in
                     HStack { Text(card.front).bold(); Spacer(); Text(card.back) }
                 }
-                if cards.count > 3 { Text("and \(cards.count - 3) more cards").foregroundStyle(Palette.textSecondary) }
+                if cards.count > 3 { Text("and \(cards.count - 3) more").foregroundStyle(Palette.textSecondary) }
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading).panel()

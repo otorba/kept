@@ -268,7 +268,7 @@ struct LibraryView: View {
                                     Image(systemName: "archivebox").font(.title2).foregroundStyle(Palette.accentText)
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text("Continue to sort \(entry.set.title)").font(.headline)
-                                        Text("\(sorted) of \(entry.set.cards.count) imported cards are sorted.")
+                                        Text("Sorted \(sorted) of ^[\(entry.set.cards.count) imported cards](inflect: true).")
                                             .foregroundStyle(Palette.textSecondary)
                                     }
                                     Spacer()
@@ -286,7 +286,7 @@ struct LibraryView: View {
                                 .frame(width: 44, height: 44).background(Palette.warnSoft, in: .rect(cornerRadius: 12))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(plan.cards.count) ready for review").font(.headline)
-                                Text("From \(plan.counts.count) sets").foregroundStyle(Palette.textSecondary)
+                                Text("From ^[\(plan.counts.count) sets](inflect: true)").foregroundStyle(Palette.textSecondary)
                             }
                             Spacer()
                             Button("Open Review") { page = .review }.buttonStyle(ActionStyle(primary: true))

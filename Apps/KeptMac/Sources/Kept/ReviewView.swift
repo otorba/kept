@@ -43,7 +43,7 @@ struct ReviewView: View {
                     adaptiveStack(spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(plan.cards.count)").font(.system(size: 54, weight: .bold)).foregroundStyle(Palette.accentText)
-                            Text("cards ready today").font(.title2.bold())
+                            Text(plan.cards.count == 1 ? "card ready today" : "cards ready today").font(.title2.bold())
                             Text("Review takes cards from each set marked In Review.")
                                 .foregroundStyle(Palette.textSecondary)
                         }
@@ -54,7 +54,7 @@ struct ReviewView: View {
                     .padding(24).panel(radius: 16)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: compact ? 270 : 360), spacing: 18)], spacing: 18) {
                         VStack(alignment: .leading, spacing: 14) {
-                            Text("Today from \(plan.counts.count) sets").fontWeight(.semibold)
+                            Text("Today from ^[\(plan.counts.count) sets](inflect: true)").fontWeight(.semibold)
                             let highest = plan.counts.values.max() ?? 1
                             ForEach(library.entries) { entry in
                                 if let count = plan.counts[entry.id] {
@@ -87,14 +87,14 @@ struct ReviewView: View {
                         .padding(20).panel()
                     }
                     VStack(alignment: .leading, spacing: 14) {
-                        Text("Long-term memory   \(plan.stats.active) cards in Review").fontWeight(.semibold)
+                        Text("Long-term memory   ^[\(plan.stats.active) cards](inflect: true) in Review").fontWeight(.semibold)
                         StrengthBar(stats: plan.stats)
                         StrengthLegend(stats: plan.stats)
                     }
                     .padding(20).panel()
                     adaptiveStack(spacing: 18) {
-                        Text("\(library.settings.reviews) reviews each day")
-                        Text("\(library.settings.newCards) new cards each day")
+                        Text("^[\(library.settings.reviews) reviews](inflect: true) each day")
+                        Text("^[\(library.settings.newCards) new cards](inflect: true) each day")
                         Text(library.settings.mixed ? "Sets are mixed" : "Set by set")
                     }
                     .foregroundStyle(Palette.textSecondary)
@@ -124,7 +124,7 @@ struct SummaryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Review complete").font(.system(size: 32, weight: .bold))
-                Text("\(summary.correct + summary.missed.count) cards in \(duration.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))")
+                Text("^[\(summary.correct + summary.missed.count) cards](inflect: true) in \(duration.formatted(.units(allowed: [.minutes, .seconds], width: .abbreviated)))")
                 HStack {
                     if !summary.missed.isEmpty {
                         Button("Study the missed cards", action: study).buttonStyle(ActionStyle())

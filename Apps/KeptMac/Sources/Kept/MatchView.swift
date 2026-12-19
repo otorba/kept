@@ -21,7 +21,7 @@ struct MatchView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(title: entry.set.title, mode: "Match", finish: finish) {
-                Text("\(round.matched.count) of \(round.tiles.count / 2) pairs")
+                Text("\(round.matched.count) of ^[\(round.tiles.count / 2) pairs](inflect: true)")
             }
             ScrollView {
                 VStack(spacing: 22) {

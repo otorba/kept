@@ -78,7 +78,7 @@ struct PracticeView: View {
                         if let response = session.response {
                             feedback(card, response)
                         } else if !session.options.isEmpty {
-                            Text("Click an answer or press 1 to \(session.options.count).")
+                            Text(compact ? "Tap an answer." : "Click an answer or press 1 to \(session.options.count).")
                                 .foregroundStyle(Palette.textSecondary)
                         }
                     }
