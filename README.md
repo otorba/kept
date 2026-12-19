@@ -94,3 +94,23 @@ them after changes and on a new day.
 swift test --package-path Packages/KeptCore
 swift test --package-path Apps/KeptMac
 ```
+
+## Native UI tests
+
+The Kept scheme in `Apps/KeptiOS/Kept.xcodeproj` also builds the Mac sources for UI tests.
+Select My Mac or an iPhone simulator, then use Product → Test. The Mac test build has its
+own bundle identifier. Tests launch the debug app with a new temporary vault on each run
+except when checking the welcome screen. They never need your vault or a cloud account.
+
+To run from the repository root, use a simulator name from `xcrun simctl list devices available`.
+
+```sh
+xcodebuild -project Apps/KeptiOS/Kept.xcodeproj -scheme Kept -configuration Debug \
+  -destination 'platform=macOS,arch=arm64' -parallel-testing-enabled NO test
+xcodebuild -project Apps/KeptiOS/Kept.xcodeproj -scheme Kept -configuration Debug \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -parallel-testing-enabled NO test
+```
+
+XCTest drives the UI in light and dark mode. The test report contains named screenshots for
+comparison with the [original artboards](docs/design/README.md). Assertions check navigation,
+control positions, labels and interactions. Review the screenshots for colors and typography.

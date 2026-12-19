@@ -48,6 +48,9 @@ xcodebuild -project Apps/KeptiOS/Kept.xcodeproj -scheme Kept -configuration Debu
   CODE_SIGNING_ALLOWED=NO build
 ```
 
+For UI regressions, use the shared Kept scheme and the native UI test commands in `README.md`.
+Compare the light and dark test attachments with the corresponding artboards.
+
 ## Rules that the screens do not show
 
 - Vault: the user selects a folder. All sets and all progress are plain files in that folder.
