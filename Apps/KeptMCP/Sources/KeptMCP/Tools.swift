@@ -10,6 +10,9 @@ struct KeptError: LocalizedError {
 
 func openVault(_ folder: URL) throws -> Vault {
     let root = folder.resolvingSymlinksInPath()
+    guard try root.appending(path: "vault.json").resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+        throw KeptError("Choose a vault with a local vault.json file.")
+    }
     let vault = try Vault(opening: root, device: DeviceID("kept-mcp")!)
     guard !vault.isBackup else { throw KeptError("Choose the original vault instead of a backup.") }
     if FileManager.default.fileExists(atPath: vault.setsFolder.path) {
@@ -25,7 +28,7 @@ func openVault(_ folder: URL) throws -> Vault {
     return vault
 }
 
-private typealias Arguments = [String: Value]
+typealias Arguments = [String: Value]
 
 private func summary(_ entry: Vault.Entry) -> Arguments {
     ["set_id": .string(entry.id), "title": .string(entry.set.title),
@@ -72,7 +75,7 @@ private func save(_ arguments: Arguments, in vault: Vault, existing: Vault.Entry
 }
 
 func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
-    let server = Server(name: "kept", version: "0.1.0")
+    let server = Server(name: "kept", version: "0.2.0")
     let string: Value = ["type": "string", "minLength": 1]
     let cards: Value = ["type": "array", "minItems": 1, "items": [
         "type": "object", "additionalProperties": false,
@@ -81,15 +84,16 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
     ]]
 
     func register(_ name: String, _ description: String, properties: Arguments, readOnly: Bool,
-                  action: @escaping @Sendable (Vault, Arguments) throws -> Arguments) async {
+                  optional: Set<String> = [], action: @escaping @Sendable (Vault, Arguments) throws -> Arguments) async {
+        let required = Set(properties.keys).subtracting(optional)
         let schema: Value = ["type": "object", "properties": .object(properties),
-                             "required": .array(properties.keys.sorted().map(Value.string)),
+                             "required": .array(required.sorted().map(Value.string)),
                              "additionalProperties": false]
         let tool = Tool(name: name, description: description, inputSchema: schema,
                         annotations: [.readOnly(readOnly), .nonDestructive, .idempotent, .closedWorld])
         await server.addTool(tool) { args, _ in
-            guard args.count == properties.count, args.keys.allSatisfy({ properties[$0] != nil }) else {
-                return .error("Use only the required fields for \(name).")
+            guard required.isSubset(of: args.keys), args.keys.allSatisfy({ properties[$0] != nil }) else {
+                return .error("Check the required and optional fields for \(name).")
             }
             let vault = try openVault(folder())
             var result = try action(vault, args)
@@ -113,12 +117,38 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
         for entry in try vault.readSets(persistAssignedIDs: false) {
             for card in entry.set.cards where Card.normalized(card.front).contains(query) || Card.normalized(card.back).contains(query) {
                 if matches.count == 50 { return ["matches": .array(matches), "more": true] }
-                matches.append(["set_id": .string(entry.id), "title": .string(entry.set.title),
-                                "front": .string(card.front), "back": .string(card.back)])
+                matches.append(.object(cardDetails(card, in: entry)))
             }
         }
         return ["matches": .array(matches), "more": false]
     }
+    let days: Value = ["type": "integer", "minimum": 1, "maximum": 365, "default": 30]
+    let limit: Value = ["type": "integer", "minimum": 1, "maximum": 50, "default": 10]
+    func report(_ name: String, _ description: String, _ fields: Arguments = [:],
+                _ action: @escaping @Sendable (Analytics, Arguments) throws -> Arguments) async {
+        await register(name, description, properties: fields, readOnly: true, optional: ["days", "limit"]) { vault, args in
+            try action(Analytics(vault: vault, arguments: args), args)
+        }
+    }
+    await report("get_learning_summary", "Active cards and distinct vocabulary terms by progress level.") { stats, _ in
+        stats.summary()
+    }
+    await report("get_weak_words", "Active vocabulary with recent Again, Hard or incorrect answers, ranked by misses.",
+                 ["days": days, "limit": limit]) { stats, _ in stats.words(mastered: false) }
+    await report("get_mastered_words", "Active vocabulary at Kept’s Mastered level, most recently reviewed first.",
+                 ["limit": limit]) { stats, _ in stats.words(mastered: true) }
+    await report("get_card_history", "Recent study events and level changes for one card_id from search_cards.",
+                 ["card_id": string, "limit": limit]) { stats, args in try stats.history(args["card_id"]) }
+    await report("get_retention_stats", "Compare first graded recall on later study days with the previous period.",
+                 ["days": days]) { stats, _ in stats.retention() }
+    await report("get_study_activity", "Study consistency, daily counts and streak within a period.",
+                 ["days": days]) { stats, _ in stats.activity() }
+    await report("get_review_forecast", "Review queue now and scheduled workload for the next six days.") { stats, _ in
+        stats.forecast()
+    }
+    await report("get_practice_diagnostics", "Compare modes, typing and recognition, timing, spelling and confused terms.",
+                 ["days": days, "limit": limit]) { stats, _ in stats.diagnostics() }
+
     await register("create_set", "Create a new Kept set. Repeated titles are rejected. Duplicate fronts are skipped.",
                    properties: ["title": string, "kind": ["type":"string","enum":["vocabulary","general"]], "cards": cards],
                    readOnly: false) { vault, args in

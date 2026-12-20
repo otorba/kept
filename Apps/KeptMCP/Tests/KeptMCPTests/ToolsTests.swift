@@ -21,11 +21,14 @@ struct ToolsTests {
 
     private let word: Value = ["front":"Linger", "back":"Stay longer", "example":"We linger after lunch."]
 
-    @Test func toolsAreRestrictedToSetOperations() async throws {
+    @Test func onlyCreateAndAppendMayWrite() async throws {
         try await testVault { _, client in
             let tools = try await client.listTools().tools
-            #expect(Set(tools.map(\.name)) == ["list_sets", "search_cards", "create_set", "add_cards"])
-            #expect(Set(tools.filter { $0.annotations.readOnlyHint == true }.map(\.name)) == ["list_sets","search_cards"])
+            let reads: Set<String> = ["list_sets", "search_cards", "get_learning_summary", "get_weak_words",
+                "get_mastered_words", "get_card_history", "get_review_forecast", "get_study_activity",
+                "get_retention_stats", "get_practice_diagnostics"]
+            #expect(Set(tools.map(\.name)) == reads.union(["create_set", "add_cards"]))
+            #expect(Set(tools.filter { $0.annotations.readOnlyHint == true }.map(\.name)) == reads)
         }
     }
 
@@ -56,7 +59,10 @@ struct ToolsTests {
             let list = try await client.callTool(name: "list_sets")
             #expect(list.structuredContent?.objectValue?["sets"]?.arrayValue?.first?.objectValue?["set_id"] == .string(original.id))
             let matches = try await client.callTool(name: "search_cards", arguments: ["query":"LING"])
-            #expect(matches.structuredContent?.objectValue?["matches"]?.arrayValue?.count == 1)
+            let found = try #require(matches.structuredContent?.objectValue?["matches"]?.arrayValue)
+            #expect(found.count == 1)
+            #expect(found.first?.objectValue?["card_id"] == .string(first.id.rawValue))
+            #expect(found.first?.objectValue?["example"] == "We linger after lunch.")
         }
     }
 
@@ -100,5 +106,122 @@ struct ToolsTests {
             #expect(missing.isError)
             #expect(try vault.setNames().isEmpty)
         }
+    }
+    @Test func reportsUseRealSchedulesAndDoNotWrite() async throws {
+        try await testVault { vault, client in
+            let cards = try CardImport.delimited("linger,stay\nbrief,short\nunused,aside\nfuture,new")
+            let entry = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+            var settings = ReviewSettings()
+            settings.include(entry.id, true)
+            try vault.saveSettings(settings, replacing: ReviewSettings())
+            let now = Date.now
+            let today = StudyProgress(events: [], scheduler: settings.scheduler)
+                .plan(entries: [], settings: settings, at: now).days[0]
+            let recent = max(today, now - 90)
+            let phone = try Vault(opening: vault.root, device: DeviceID("phone")!)
+            try phone.append(.init(at: now - 86400 * 12, card: cards[1].id, kind: .review(.easy)))
+            try vault.append([
+                .init(at: now - 86400 * 3, card: cards[0].id, kind: .review(.good)),
+                .init(at: now - 86400 * 2, card: cards[1].id, kind: .review(.easy)),
+                .init(at: recent, card: cards[0].id, kind: .review(.again)),
+                .init(at: recent, card: cards[0].id, kind: .review(.good)),
+                .init(at: recent, card: cards[2].id, kind: .review(.again)),
+                .init(at: recent, card: cards[2].id, kind: .aside),
+                .init(at: now + 3600, card: cards[3].id, kind: .review(.again))
+            ])
+            let files = [vault.ownLog, phone.ownLog, vault.vaultFile, vault.setFile(named: entry.id)]
+            let before = try files.map { try Data(contentsOf: $0) }
+            let summary = try await client.report("get_learning_summary")
+            #expect(summary["active_cards"] == 3)
+            #expect(summary["vocabulary_terms"] == 3)
+            #expect(summary["levels"]?.objectValue?["mastered"] == 1)
+            let weak = try await client.report("get_weak_words")
+            #expect(weak["words"]?.arrayValue?.count == 1)
+            #expect(weak["words"]?.arrayValue?.first?.objectValue?["front"] == "linger")
+            let mastered = try await client.report("get_mastered_words")
+            #expect(mastered["words"]?.arrayValue?.first?.objectValue?["front"] == "brief")
+            let history = try await client.report("get_card_history", ["card_id": .string(cards[1].id.rawValue), "limit": 1])
+            #expect(history["events"]?.arrayValue?.count == 1)
+            #expect(history["events"]?.arrayValue?.first?.objectValue?["level"] == "mastered")
+            #expect(history["more"] == true)
+            let retention = try await client.report("get_retention_stats", ["days": 7])
+            #expect(retention["current"]?.objectValue?["eligible"] == 2)
+            #expect(retention["current"]?.objectValue?["remembered"] == 1)
+            #expect(retention["previous"]?.objectValue?["rate"] == .null)
+            let activity = try await client.report("get_study_activity", ["days": 7])
+            #expect(activity["reviews"] == 5)
+            #expect(activity["days"]?.arrayValue?.count == 7)
+            let forecast = try await client.report("get_review_forecast")
+            #expect(forecast["days"]?.arrayValue?.count == 7)
+            #expect(forecast["days"]?.arrayValue?.first?.objectValue?["count"] == 1)
+            #expect(try files.map { try Data(contentsOf: $0) } == before)
+        }
+    }
+
+    @Test func separatesRecognitionRecallRetriesAndLegacyGrades() async throws {
+        try await testVault { vault, client in
+            let cards = try CardImport.delimited("linger,stay\nbrief,short")
+            _ = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+            let id = cards[0].id
+            try vault.append([
+                .practice(at: .now, id: id, attempt: .init(mode: .learn, prompt: .choice, outcome: .correct, ms: 500)),
+                .card(at: .now, id: id, kind: .review(.again), attempt: .init(mode: .learn, prompt: .typing,
+                    outcome: .wrong, ms: 1800, confusedWith: cards[1].id)),
+                .practice(at: .now, id: id, attempt: .init(mode: .learn, prompt: .typing, outcome: .correct, retry: true)),
+                .practice(at: .now, id: id, attempt: .init(mode: .test, prompt: .typing, outcome: .typo)),
+                .init(at: .now, card: id, kind: .review(.good))
+            ])
+            let stats = try await client.report("get_practice_diagnostics")
+            #expect(stats["recognition"]?.objectValue?["correct"] == 1)
+            #expect(stats["production"]?.objectValue?["attempts"] == 2)
+            #expect(stats["production"]?.objectValue?["mean_ms"] == 1800)
+            #expect(stats["recall_gaps"]?.arrayValue?.first?.objectValue?["front"] == "linger")
+            #expect(stats["retries"] == 1)
+            #expect(stats["legacy_reviews"] == 1)
+            #expect(stats["confusions"]?.arrayValue?.first?.objectValue?["answered"] == "brief")
+            #expect(stats["spelling"]?.arrayValue?.first?.objectValue?["front"] == "linger")
+            #expect(stats["modes"]?.objectValue?["test"]?.objectValue?["attempts"] == 1)
+        }
+    }
+
+    @Test func retentionRespectsFourAMAcrossDaylightSaving() async throws {
+        try await testVault { vault, _ in
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: "Europe/Warsaw"))
+            let cards = try CardImport.delimited("linger,stay")
+            _ = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+            let id = cards[0].id
+            // 04:00 local moves from 03:00 UTC on Saturday to 02:00 UTC on Sunday.
+            let times = try ["2026-03-27T09:00:00Z", "2026-03-29T01:59:59Z", "2026-03-29T02:00:00Z",
+                             "2026-03-29T02:01:00Z"].map { try Date($0, strategy: .iso8601) }
+            try vault.append(zip(times, [Grade.good, .hard, .again, .good]).map {
+                .init(at: $0.0, card: id, kind: .review($0.1))
+            })
+            let stats = try Analytics(vault: vault, arguments: ["days": 1], now: times[3], calendar: calendar)
+            #expect(stats.retention()["previous"]?.objectValue?["rate"]?.numberValue == 1)
+            #expect(stats.retention()["current"]?.objectValue?["rate"]?.numberValue == 0)
+            #expect(stats.activity()["reviews"] == 2)
+        }
+    }
+
+    @Test func analyticsValidateBoundsAndRefuseLinkedLogs() async throws {
+        try await testVault { vault, client in
+            for value: Value in [0, -1, 366, "seven", true] {
+                #expect(try await client.callTool(name: "get_study_activity", arguments: ["days": value]).isError)
+            }
+            #expect(try await client.callTool(name: "get_weak_words", arguments: ["limit": 51]).isError)
+            #expect(try await client.callTool(name: "get_card_history", arguments: ["card_id":"missing"]).isError)
+            let empty = try await client.report("get_retention_stats")
+            #expect(empty["current"]?.objectValue?["rate"] == .null)
+            try FileManager.default.createSymbolicLink(at: vault.ownLog, withDestinationURL: vault.vaultFile)
+            #expect(try await client.callTool(name: "get_learning_summary").isError)
+        }
+    }
+}
+
+private extension Client {
+    func report(_ name: String, _ arguments: [String: Value] = [:]) async throws -> [String: Value] {
+        let response = try await callTool(name: name, arguments: arguments)
+        return try #require(response.structuredContent?.objectValue)
     }
 }
