@@ -5,16 +5,22 @@ script=${0:A:h}/release
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-mkdir -p bin Apps/KeptMac/Bundle Packages
+mkdir -p bin Apps/KeptMac/Bundle Apps/KeptMCP/Plugin/.codex-plugin Packages Scripts
+cp "${script:h}/kept-plugin" Scripts/
+echo '{"version":"0.4.0"}' > Apps/KeptMCP/Plugin/.codex-plugin/plugin.json
+echo '{}' > Apps/KeptMCP/marketplace.json
 plutil -create xml1 Apps/KeptMac/Bundle/Info.plist
 git init -q -b core
 echo committed > Apps/version
 touch Packages/test
-git add Apps Packages
+git add Apps Packages Scripts/kept-plugin
 git -c user.email=test@example.com -c user.name=Kept commit -qm fixture
 echo uncommitted > Apps/version
 export trace=$work/actions
 export HOME=$work
+export CODEX_HOME=$work/codex
+export pluginRoot="$HOME/Library/Application Support/Kept/Marketplace/plugins/kept"
+mkdir -p "$pluginRoot/bin"
 export cache="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$cache"
 export uuid=01234567-89AB-CDEF-0123-456789ABCDEF
@@ -32,6 +38,17 @@ cat > bin/tool <<'TOOL'
 #!/bin/zsh -f
 set -eu
 case ${0:t} in
+  codesign) [[ -f "${@[-1]}" ]] ;;
+  codex)
+    case "$*" in
+      'plugin list '*)
+        if [[ $scenario == disabled ]]; then echo '{"installed":[]}'
+        else echo '{"installed":[{"pluginId":"kept@kept-local","installed":true,"enabled":true,"version":"0.4.0"}]}'; fi ;;
+      'plugin add kept@kept-local')
+        echo plugin >> "$trace"
+        [[ $(cat "$pluginRoot/bin/KeptMCP") == "$expectedVersion" && $scenario != pluginFailure ]] ;;
+      *) exit 2 ;;
+    esac ;;
   security) cat "${@[-1]}" ;;
   git)
     if [[ $1 != push ]]; then exec /usr/bin/git "$@"; fi
@@ -39,8 +56,13 @@ case ${0:t} in
     [[ $2 == origin && $3 == "$(/usr/bin/git rev-parse HEAD):refs/heads/core" && $scenario != rejected ]] ;;
   swift)
     if [[ $1 != test ]]; then exec /usr/bin/swift "$@"; fi
-    [[ $(cat Apps/version) == committed ]]
+    [[ $(cat Apps/version) == "$expectedVersion" ]]
     echo "$3" >> "$trace"
+    if [[ $3 == Apps/KeptMCP ]]; then
+        [[ $scenario != pluginTestFailure ]] || exit 1
+        mkdir -p Apps/KeptMCP/.build/release
+        cp Apps/version Apps/KeptMCP/.build/release/KeptMCP
+    fi
     [[ $scenario != failing ]] ;;
   make)
     mkdir -p Apps/KeptMac/.build/Kept.app/Contents
@@ -87,15 +109,17 @@ case ${0:t} in
 esac
 TOOL
 chmod +x bin/tool
-for tool in git swift make xcodebuild xcrun security; do ln -s tool bin/$tool; done
+for tool in git swift make xcodebuild xcrun security codesign codex; do ln -s tool bin/$tool; done
 cp "$script" bin/release
-mkdir Scripts
 cp "${script:h}/iphone-profile" Scripts/
 mkdir -p Apps/KeptMac/.build/Kept.app/Contents
 version=Apps/KeptMac/.build/Kept.app/Contents/version
 export scenario
-for scenario in failing brokenIOS rejected check absent multiple locked other disconnected ready unpushed retry; do
+export expectedVersion=committed
+for scenario in failing pluginTestFailure brokenIOS rejected check absent multiple locked other disconnected ready disabled pluginFailure unpushed retry; do
     echo previous > "$version"
+    echo previous > "$pluginRoot/bin/KeptMCP"
+    chmod +x "$pluginRoot/bin/KeptMCP"
     : > "$trace"
     mode=--push
     case $scenario in
@@ -106,21 +130,23 @@ for scenario in failing brokenIOS rejected check absent multiple locked other di
     result=0
     bin/release "$mode" > "$work/log" 2>&1 || result=$?
     actions=$(paste -sd , "$trace")
-    tests=Packages/KeptCore,Apps/KeptMac,simulator
-    expected=$tests,push
+    tests=Packages/KeptCore,Apps/KeptMac,Apps/KeptMCP,simulator
+    expected=$tests,push,plugin
     installed=committed
     case $scenario in
         failing) expected=Packages/KeptCore; installed=previous ;;
+        pluginTestFailure) expected=Packages/KeptCore,Apps/KeptMac,Apps/KeptMCP; installed=previous ;;
         brokenIOS) expected=$tests; installed=previous ;;
-        rejected) installed=previous ;;
+        rejected) expected=$tests,push; installed=previous ;;
         check) expected=$tests,phone-build; installed=previous ;;
         disconnected) expected+=,phone-build ;;
-        ready) expected+=,phone-build,install ;;
+        ready|pluginFailure) expected+=,phone-build,install ;;
+        disabled) expected=$tests,push,phone-build,install ;;
         unpushed) expected=$tests; installed=previous ;;
-        retry) expected=$tests,phone-build,install ;;
+        retry) expected=$tests,plugin,phone-build,install ;;
     esac
     case $scenario in
-        failing|brokenIOS|rejected|unpushed) success=1 ;;
+        failing|pluginTestFailure|pluginFailure|brokenIOS|rejected|unpushed) success=1 ;;
         *) success=0 ;;
     esac
     if [[ $actions != "$expected" || $(cat "$version") != "$installed" || $((result != 0)) != $success ]]; then
@@ -128,8 +154,23 @@ for scenario in failing brokenIOS rejected check absent multiple locked other di
         echo "Failed $scenario (exit $result, actions $actions, Mac $(cat "$version"))"
         exit 1
     fi
+    if [[ $actions != *,plugin* ]]; then [[ $(cat "$pluginRoot/bin/KeptMCP") == previous ]]; fi
     echo "Passed $scenario"
 done
+
+# A plugin-only push must not touch the installed bundle or the renewal receipt.
+scenario=pluginOnly
+echo previous > "$version"
+cp .build/iphone/installed.json receipt
+echo changed > Apps/KeptMCP/Plugin/README.md
+git add Apps/KeptMCP/Plugin/README.md
+git -c user.email=test@example.com -c user.name=Kept commit -qm plugin
+: > "$trace"
+bin/release --push > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+actions=$(paste -sd , "$trace")
+[[ $actions == "$tests,push,plugin" && $(cat "$version") == previous ]] || { cat "$work/log"; echo "$actions"; exit 1; }
+cmp receipt .build/iphone/installed.json
+echo "Passed plugin-only push"
 
 # A local commit after the last installation must never get deployed by renewal.
 echo later > Apps/version
@@ -161,3 +202,16 @@ for scenario in locked wrongPhone changedCache signingFailure unchanged installF
     esac
     echo "Passed renewal $scenario"
 done
+
+# Shared code changes must still deploy both native apps.
+git update-ref refs/remotes/origin/core HEAD
+echo changed > Packages/test
+git add Packages/test
+git -c user.email=test@example.com -c user.name=Kept commit -qm shared
+scenario=ready
+expectedVersion=later
+: > "$trace"
+bin/release --push > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+actions=$(paste -sd , "$trace")
+[[ $actions == "$tests,push,plugin,phone-build,install" && $(cat "$version") == later ]] || { cat "$work/log"; echo "$actions"; exit 1; }
+echo "Passed shared-code push"

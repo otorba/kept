@@ -35,12 +35,16 @@ mac=Apps/KeptMac/.build
 mkdir -p "$mac"
 stage=$(mktemp -d "$root/$mac/release.XXXXXXXX")
 restoreTo=''
+pluginStatus=0
+appsChanged=yes
 trap finishRelease EXIT
-git archive "$revision" Apps Packages | tar -x -C "$stage"
+git archive "$revision" Apps Packages Scripts | tar -x -C "$stage"
 if [[ $mode != --renew ]]; then
     cd "$stage"
     swift test --package-path Packages/KeptCore
     swift test --package-path Apps/KeptMac
+    swift test --package-path Apps/KeptMCP -c release --disable-automatic-resolution
+    codesign --verify --strict Apps/KeptMCP/.build/release/KeptMCP
     plutil -replace CFBundleVersion -string "$build" Apps/KeptMac/Bundle/Info.plist
     make -C Apps/KeptMac app
     xcodebuild -quiet -project "$project" -scheme Kept -configuration Release \
@@ -49,6 +53,11 @@ if [[ $mode != --renew ]]; then
 
     cd "$root"
     if [[ $mode == --push ]]; then
+        # Compare before push updates the tracking ref. A missing baseline still gets a full install.
+        if previous=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch") &&
+           git diff --quiet "$previous" "$revision" -- Apps/KeptMac Apps/KeptiOS Packages; then
+            appsChanged=no
+        fi
         git push origin "${revision}:refs/heads/$branch"
         echo "Pushed $revision to origin/$branch."
     elif [[ $mode == --install ]]; then
@@ -59,6 +68,14 @@ if [[ $mode != --renew ]]; then
     fi
 
     if [[ $mode != --check ]]; then
+        "$stage/Scripts/kept-plugin" update || {
+            echo "Plugin update failed. Retry with Scripts/kept-plugin install." >&2
+            pluginStatus=1
+        }
+        if [[ $appsChanged == no ]]; then
+            echo "Mac and iPhone sources unchanged. Skipped both app installs."
+            exit "$pluginStatus"
+        fi
         # Swap the entire verified bundle on the same volume. A running app can finish normally.
         swift -e '
             import Darwin
@@ -76,7 +93,7 @@ fi
 skipPhone() {
     echo "iPhone skipped. $1"
     if [[ $mode == --renew ]]; then exit 1; fi
-    exit 0
+    exit "$pluginStatus"
 }
 
 phones=$(xcrun devicectl list devices --timeout 10 --hide-headers --hide-default-columns \
@@ -135,3 +152,4 @@ xcrun devicectl device install app --device "$phone" --timeout 60 \
 restoreTo=''
 mv "$stage/installed.json" "$receipt"
 echo "iPhone updated to build $build. Profile expires $(jq -r .expires "$receipt")."
+exit "$pluginStatus"

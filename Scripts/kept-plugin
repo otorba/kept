@@ -5,15 +5,32 @@ market="$HOME/Library/Application Support/Kept/Marketplace"
 plugin="$market/plugins/kept"
 server="$plugin/bin/KeptMCP"
 case ${1:-} in
-  install)
-    swift build -c release
+  install|update)
+    if [[ $1 == install ]]; then
+        swift build -c release
+    else
+        # Release uses the tested binary from the committed snapshot. Never opt a new user in.
+        if [[ ! -x $server ]]; then
+            echo "Kept plugin is not installed. Skipped."
+            exit 0
+        fi
+        listing=$(codex plugin list --marketplace kept-local --json)
+        if ! jq -e 'any(.installed[]; .pluginId == "kept@kept-local" and .installed and .enabled)' <<< "$listing" >/dev/null; then
+            echo "Kept plugin is disabled or removed. Skipped."
+            exit 0
+        fi
+    fi
     mkdir -p "$market/.agents/plugins" "$plugin/bin"
     cp marketplace.json "$market/.agents/plugins/marketplace.json"
     ditto Plugin "$plugin"
     install -m 755 .build/release/KeptMCP "$server"
     codesign --verify --strict "$server"
-    codex plugin marketplace add "$market"
+    if [[ $1 == install ]]; then codex plugin marketplace add "$market"; fi
     codex plugin add kept@kept-local
+    version=$(jq -er .version Plugin/.codex-plugin/plugin.json)
+    codex plugin list --marketplace kept-local --json |
+        jq -e --arg version "$version" 'any(.installed[]; .pluginId == "kept@kept-local" and .enabled and .version == $version)' >/dev/null
+    echo "Kept plugin updated to $version. Open a new chat for the updated tools."
     ;;
   choose|demo)
     exec "$server" "--$1"
