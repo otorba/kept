@@ -46,7 +46,8 @@ extension Analytics {
             modes[attempt.mode.rawValue, default: Performance()].record(attempt)
             switch attempt.prompt {
             case .choice, .trueFalse: recognition.record(attempt)
-            case .typing, .cloze: production.record(attempt)
+            case .typing, .cloze:
+                if attempt.mode != .spelling { production.record(attempt) }
             case .selfGrade, .pair: break
             }
             guard !aside.contains(id) else { continue }
@@ -54,10 +55,13 @@ extension Analytics {
             case .choice, .trueFalse:
                 if attempt.outcome == .correct { evidence[id, default: Evidence()].recognized += 1 }
             case .typing, .cloze:
-                if [.wrong, .blank, .typo].contains(attempt.outcome) { evidence[id, default: Evidence()].missed += 1 }
+                if [.wrong, .blank, .typo].contains(attempt.outcome) {
+                    if attempt.mode == .spelling { evidence[id, default: Evidence()].spelling += 1 }
+                    else { evidence[id, default: Evidence()].missed += 1 }
+                }
             case .pair, .selfGrade: break
             }
-            if attempt.outcome == .typo || attempt.outcome == .acceptedTypo {
+            if attempt.mode != .spelling && (attempt.outcome == .typo || attempt.outcome == .acceptedTypo) {
                 evidence[id, default: Evidence()].spelling += 1
             }
             if let other = attempt.confusedWith, cards[other] != nil, !aside.contains(other) {

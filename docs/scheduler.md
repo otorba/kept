@@ -33,7 +33,7 @@ the fuzz is seeded from the card id and the event's `at`.
 | Learn and automatic Review, vocabulary | A correct choice leads to typing without a grade. The first miss (choice or typing) gives Again. A correct typed answer with no prior miss gives Good. Retries never change this grade. Leaving after a correct choice alone leaves the schedule unchanged. |
 | Learn and automatic Review, general | The first answer to each card in a session gives Good if correct and Again otherwise. Later rounds are practice only. |
 | Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. "I was right" turns Again into Good before it is written. |
-| Match, Test | none. A Test does not change the schedule (AGENTS.md). Match has no per-card answer. |
+| Match, Test, Focus practice, Spelling | Practice only. These attempts leave the schedule unchanged. |
 
 Vocabulary in Learn and automatic Review uses the existing levels on both devices.
 
@@ -47,6 +47,19 @@ Vocabulary in Learn and automatic Review uses the existing levels on both device
 - Once a typed answer is missed, retries use the definition. After two misses on a word in
   the session, typed retries show its initial letter if it starts with a letter and has another.
   Only the graded attempt counts in the Review summary. Progress files still contain ordinary FSRS grades.
+
+Practice uses the merged logs from all devices. A first miss, Hard or accepted typo
+adds a word to Focus. A successful independent typed recall or successful self-grade
+clears it. Hints and retries do neither. Focus selects up to ten active words in the
+set by unresolved miss count, then latest miss. Spelling prioritizes spelling errors.
+Dictating a word gives away the answer, so a correct spelling clears its spelling
+priority and leaves meaning practice intact.
+
+After one mix-up, Focus can present the two terms together. After two, Learn and
+automatic Review do the same for New or Learning words when both are in the session.
+The terms must have distinct answers and definitions. The usual typing step still
+follows a correct choice. For Mastered words, start at a random example and try
+each sentence until one can hide the term or an accepted alternative.
 
 ## 4. Levels
 

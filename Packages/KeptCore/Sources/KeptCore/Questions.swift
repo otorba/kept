@@ -2,7 +2,7 @@ import Foundation
 
 extension Card {
     /// Parentheses in a vocabulary term mark an optional part, as in "push back (on)".
-    var termForms: [String] {
+    private var termForms: [String] {
         var forms: [String] = []
         for term in [front] + alternatives {
             if term.contains("(") {
@@ -16,6 +16,9 @@ extension Card {
     }
 
     var answerKeys: Set<String> { Set(termForms.map(Self.normalized)) }
+
+    /// The spelling prompt reads the full expression, including optional words.
+    public var spokenTerm: String { front.replacing(/[()]/, with: "") }
 
     public static func normalized(_ text: String) -> String {
         text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -49,14 +52,19 @@ extension Card {
     }
 
     /// Reuse the spelling variants accepted by typing, including optional parts.
-    public var missingTerm: String? {
+    public var missingTerm: String? { missingTerm(startingAt: 0) }
+
+    public func missingTerm(startingAt offset: Int) -> String? {
         guard example != nil || !examples.isEmpty else { return nil }
         var forms = termForms
         if front.contains("(") { forms.insert(front, at: 0) }
         guard !forms.isEmpty else { return nil }
         let alternatives = forms.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         let pattern = #"(?i)(?<![\p{L}\p{M}\p{N}])(?:\#(alternatives))(?![\p{L}\p{M}\p{N}])"#
-        for sentence in allExamples {
+        let sentences = allExamples
+        let start = sentences.indices.contains(offset) ? offset : 0
+        for index in sentences.indices {
+            let sentence = sentences[(start + index) % sentences.count]
             let cue = sentence.replacingOccurrences(of: pattern, with: "______", options: .regularExpression)
             if cue != sentence && cue.contains(where: { $0.isLetter || $0.isNumber }) { return cue }
         }
@@ -99,15 +107,24 @@ public struct QuestionBank: Sendable {
         }
     }
 
+    /// An exact answer for a different card is evidence of a mix-up, even one letter away.
+    public func acceptsWrite(_ response: String, for card: Card, vocabulary: Bool) -> Bool {
+        card.accepts(response, vocabulary: vocabulary, allowTypo: answers[Self.answerKey(response)] == nil)
+    }
+
+    private static func answerKey(_ response: String) -> String {
+        Card.normalized(response.replacing(/[()]/, with: ""))
+    }
+
     public func attempt(for card: Card, response: String, vocabulary: Bool, correct: Bool,
                         mode: StudyAttempt.Mode, prompt: StudyAttempt.Prompt, ms: Int? = nil,
                         overridden: Bool = false, retry: Bool = false, hint: Bool = false) -> StudyAttempt {
-        let term = Card.normalized(response)
+        let term = Self.answerKey(response)
         let outcome: StudyAttempt.Outcome
         let typed = prompt == .typing || prompt == .cloze
         if overridden { outcome = .overridden }
         else if term.isEmpty { outcome = .blank }
-        else if typed && vocabulary && !card.accepts(response, vocabulary: true, allowTypo: false)
+        else if typed && vocabulary && answers[term] == nil && !card.accepts(response, vocabulary: true, allowTypo: false)
                     && card.accepts(response, vocabulary: true, allowTypo: true) {
             outcome = correct ? .acceptedTypo : .typo
         } else { outcome = correct ? .correct : .wrong }
@@ -135,6 +152,12 @@ public struct QuestionBank: Sendable {
         return choices
     }
 
+    public func contrast(for card: Card, with other: Card) -> [String]? {
+        guard card.answerKeys.isDisjoint(with: other.answerKeys),
+              Card.normalized(card.back) != Card.normalized(other.back) else { return nil }
+        return [card.front, other.front].shuffled()
+    }
+
     public func choices(for card: Card) -> [String] {
         let others = alternatives(for: card)
         return others.isEmpty ? [] : ([card.front] + others.map(\.front)).shuffled()
@@ -154,7 +177,7 @@ public struct QuestionBank: Sendable {
                     kind = .written
                 }
             case 3 where vocabulary:
-                kind = card.missingTerm.map(TestQuestion.Kind.example) ?? .written
+                kind = card.missingTerm(startingAt: Int.random(in: 0...card.examples.count)).map(TestQuestion.Kind.example) ?? .written
             default:
                 kind = .written
             }

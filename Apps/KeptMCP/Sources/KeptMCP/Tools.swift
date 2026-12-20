@@ -111,7 +111,7 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
         let entries = try vault.readSets(persistAssignedIDs: false)
         return ["sets": .array(entries.map { .object(summary($0)) })]
     }
-    await register("search_cards", "Find up to 50 cards by a word or phrase on either side.",
+    await register("search_cards", "Find up to 50 cards by term, definition, alternative answer or example.",
                    properties: ["query": string], readOnly: true) { vault, args in
         guard let input = args["query"]?.stringValue, !Card.normalized(input).isEmpty else {
             throw KeptError("Enter a search term.")
@@ -119,8 +119,7 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
         let query = Card.normalized(input)
         var matches = [Value]()
         for entry in try vault.readSets(persistAssignedIDs: false) {
-            for card in entry.set.cards where Card.normalized(card.front).contains(query) || Card.normalized(card.back).contains(query)
-                || card.alternatives.contains(where: { Card.normalized($0).contains(query) }) {
+            for card in entry.set.cards where card.containsText(where: { Card.normalized($0).contains(query) }) {
                 if matches.count == 50 { return ["matches": .array(matches), "more": true] }
                 matches.append(.object(cardDetails(card, in: entry)))
             }

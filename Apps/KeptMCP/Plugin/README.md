@@ -50,7 +50,8 @@ logs reach this vault.
 - `get_review_forecast` uses the in-app seven-day Review plan. Day one reflects limits and
   available cards now. Later counts include already scheduled reviews before limits.
 - `get_practice_diagnostics` compares recognition and production, strict correctness, response
-  times, spelling and possible mix-ups. Retries and hints are counted separately.
+  times, spelling and possible mix-ups. The spelling drill has its own mode and is
+  excluded from production. Retries and hints are counted separately.
   Timing includes pauses. Test and Match have no individual response times. Older
   grades still count for retention but cannot supply missing diagnostics.
 
@@ -63,12 +64,17 @@ Raw typed responses stay in the study session.
 ## Set tools
 
 - `list_sets` returns the vault name and each set's title, type, ID and card count.
-- `search_cards` returns up to 50 cards containing the query on either side.
+- `search_cards` returns up to 50 cards matching a term, definition, alternative answer or example.
 - `create_set` creates a vocabulary or general set with at least one card. Enable
   Include in Review in Kept if you want to schedule the new set.
 - `add_cards` appends to a set selected by ID. Both write tools skip matching fronts
   regardless of capitalization or extra spaces. Existing definitions are preserved.
-  Duplicate titles are rejected on creation.
+  Duplicate titles are rejected on creation. A matching vocabulary term in another
+  set stops the save. Only retry with `allow_repeated_terms` after confirming the repeat.
+
+Vocabulary cards accept an `alternatives` list of additional answers and an `examples`
+list of extra sentences alongside the first `example`. Update the Mac app, phone and
+plugin together before editing these cards. Older writers can discard these fields.
 
 The tools cannot select another folder, delete or replace cards, or modify progress.
 Kept loads the changed sets when browsing. If you use iCloud Drive, the folder

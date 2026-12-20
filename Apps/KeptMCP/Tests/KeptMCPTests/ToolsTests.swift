@@ -43,6 +43,8 @@ struct ToolsTests {
             let match = try #require(found["matches"]?.arrayValue?.first?.objectValue)
             #expect(match["examples"] == ["We delay the trip."])
             #expect(match["alternatives"] == ["put off"])
+            let example = try await client.report("search_cards", ["query":"THE   TRIP"])
+            #expect(example["matches"] == found["matches"])
             args["title"] = "Travel"
             #expect(try await client.callTool(name: "create_set", arguments: args).isError)
             #expect(try vault.setNames().count == 1)
@@ -188,10 +190,12 @@ struct ToolsTests {
                     outcome: .wrong, ms: 1800, confusedWith: cards[1].id)),
                 .practice(at: .now, id: id, attempt: .init(mode: .learn, prompt: .typing, outcome: .correct, retry: true)),
                 .practice(at: .now, id: id, attempt: .init(mode: .test, prompt: .typing, outcome: .typo)),
+                .practice(at: .now, id: id, attempt: .init(mode: .spelling, prompt: .typing, outcome: .correct)),
                 .init(at: .now, card: id, kind: .review(.good))
             ])
             let stats = try await client.report("get_practice_diagnostics")
             #expect(stats["recognition"]?.objectValue?["correct"] == 1)
+            #expect(stats["modes"]?.objectValue?["spelling"]?.objectValue?["correct"] == 1)
             #expect(stats["production"]?.objectValue?["attempts"] == 2)
             #expect(stats["production"]?.objectValue?["mean_ms"] == 1800)
             #expect(stats["recall_gaps"]?.arrayValue?.first?.objectValue?["front"] == "linger")

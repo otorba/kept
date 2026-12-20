@@ -2,7 +2,7 @@ import Foundation
 
 /// Diagnostics for one answer. Typed text stays in the session.
 public struct StudyAttempt: Codable, Hashable, Sendable {
-    public enum Mode: String, Codable, Sendable { case flashcards, learn, write, review, test, match }
+    public enum Mode: String, Codable, Sendable { case flashcards, learn, write, review, test, match, focus, spelling }
     public enum Prompt: String, Codable, Sendable { case selfGrade, choice, trueFalse, typing, cloze, pair }
     public enum Outcome: String, Codable, Sendable { case correct, wrong, blank, typo, acceptedTypo, overridden }
 

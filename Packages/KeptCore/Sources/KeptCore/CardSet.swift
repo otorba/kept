@@ -16,6 +16,11 @@ public struct Card: Identifiable, Hashable, Sendable {
     public var examples: [String]
     public var allExamples: [String] { (example.map { [$0] } ?? []) + examples }
 
+    public func containsText(where matches: (String) -> Bool) -> Bool {
+        matches(front) || matches(back) || example.map(matches) == true
+            || alternatives.contains(where: matches) || examples.contains(where: matches)
+    }
+
     public init(id: CardID, front: String, back: String, example: String? = nil,
                 alternatives: [String] = [], examples: [String] = []) {
         self.id = id

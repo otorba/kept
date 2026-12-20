@@ -30,6 +30,17 @@ import Testing
         #expect(card.missingTerm == "We use ______ here.")
     }
 
+    @Test func multipleExamplesAndOptionalWords() {
+        var card = term
+        card.examples = ["We push back on pricing.", "They object to the fee."]
+        card.alternatives = ["object"]
+        #expect(card.spokenTerm == "push back on")
+        #expect(card.missingTerm(startingAt: 1) == "We ______ pricing.")
+        #expect(card.missingTerm(startingAt: 2) == "They ______ to the fee.")
+        #expect(card.accepts("object", vocabulary: true, allowTypo: false))
+        #expect(!card.accepts("objet", vocabulary: true, allowTypo: false))
+    }
+
     @Test func noAmbiguousAnswers() {
         let bank = QuestionBank(cards: [term, Card(id: card("y"), front: "object", back: term.back)])
         #expect(bank.choices(for: term).isEmpty)

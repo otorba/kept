@@ -80,6 +80,45 @@ public struct StudyProgress: Sendable {
     public private(set) var aside = SetAside(events: [])
     public private(set) var bestTimes: [String: Int] = [:]
     public private(set) var placements: [CardID: ProgressEvent.Kind] = [:]
+    /// Unresolved difficulties since the last independent recall, rebuilt from both devices.
+    public struct Difficulty: Sendable {
+        public fileprivate(set) var misses = 0
+        public fileprivate(set) var spelling = 0
+        public fileprivate(set) var confusions: [CardID: Int] = [:]
+        public fileprivate(set) var lastMiss = Date.distantPast
+    }
+    public private(set) var difficulties: [CardID: Difficulty] = [:]
+
+    private mutating func trackDifficulty(_ event: ProgressEvent) {
+        guard let id = event.card else { return }
+        let attempt = event.attempt
+        guard attempt?.retry != true, attempt?.hint != true else { return }
+        // Dictation supplies the term, so it cannot resolve a meaning mix-up.
+        if attempt?.mode == .spelling && attempt?.outcome == .correct {
+            difficulties[id]?.spelling = 0
+            return
+        }
+        let missed: Bool
+        if case .review(let grade) = event.kind {
+            missed = grade == .again || grade == .hard || attempt?.outcome == .acceptedTypo
+        } else if let attempt {
+            missed = [.blank, .typo, .wrong, .acceptedTypo].contains(attempt.outcome)
+        } else { return }
+        if missed {
+            difficulties[id, default: Difficulty()].misses += 1
+            difficulties[id]?.lastMiss = event.at
+            if attempt?.mode == .spelling || attempt?.outcome == .typo || attempt?.outcome == .acceptedTypo {
+                difficulties[id]?.spelling += 1
+            }
+            if let other = attempt?.confusedWith {
+                difficulties[id]?.confusions[other, default: 0] += 1
+            }
+        } else if attempt == nil || (attempt?.outcome == .correct &&
+            (attempt?.prompt == .typing || attempt?.prompt == .cloze || attempt?.prompt == .selfGrade)) {
+            difficulties.removeValue(forKey: id)
+        }
+    }
+
     private var introduced: [CardID: Date] = [:]
     private var reviewed: Set<CardID> = []
 
@@ -88,6 +127,7 @@ public struct StudyProgress: Sendable {
     }
 
     public mutating func apply(_ event: ProgressEvent, scheduler: FSRS) {
+        trackDifficulty(event)
         switch event {
         case let .match(_, name, ms):
             bestTimes[name] = min(bestTimes[name] ?? .max, ms)
