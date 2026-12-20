@@ -145,11 +145,14 @@ if [[ $mode != --check ]]; then signing+=(-allowProvisioningUpdates); fi
 xcodebuild -quiet -project "$project" -scheme Kept -configuration Release \
     -destination "platform=iOS,id=$phone" -derivedDataPath Phone "${signing[@]}" \
     DEVELOPMENT_TEAM="$team" PRODUCT_BUNDLE_IDENTIFIER="$bundle" CURRENT_PROJECT_VERSION="$build" build
+# Renewal builds the installed revision, which may predate the .noindex directory.
+apps=(Phone/Build/Products/Release-iphoneos{,.noindex}/Kept.app(N/))
+(( ${#apps} == 1 )) || { echo "Expected one signed iPhone app." >&2; exit 1; }
+app=$apps[1]
 if [[ $mode == --check ]]; then
     echo "Mac and iPhone builds verified. Nothing pushed or installed."
     exit 0
 fi
-app=Phone/Build/Products/Release-iphoneos/Kept.app
 recordPhoneBuild "$app/embedded.mobileprovision" "$stage/installed.json"
 if [[ $mode == --renew ]]; then
     jq -e --arg old "$expires" '

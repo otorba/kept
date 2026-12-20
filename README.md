@@ -20,8 +20,11 @@ make -C Apps/KeptMac app
 ## iPhone
 
 Open `Apps/KeptiOS/Kept.xcodeproj` in Xcode and run the Kept scheme. For a physical
-iPhone, select your signing team. To share a vault, choose a synced folder available in
-both Finder and Files. The folder provider handles file transfers between devices.
+iPhone, select your signing team. Xcode places development apps in build folders
+ending in `.noindex` so Spotlight only shows the installed Mac release.
+The Kept scheme also removes the Mac development build from Launch Services after building.
+To share a vault, choose a synced folder available in both Finder and Files. The folder
+provider handles file transfers between devices.
 After changing the shared Kept mark, run `make -C Apps/KeptMac iphone-icon` to
 regenerate the opaque 1024-pixel icon in the iPhone asset catalog.
 

@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme version="1.7" LastUpgradeVersion="2700">
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
+      <PostActions>
+         <ExecutionAction ActionType="Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent title="Unregister the Mac development build from Launch Services" scriptText='if [ "$PLATFORM_NAME" = macosx ] &amp;&amp; [ "$PRODUCT_BUNDLE_IDENTIFIER" = app.kept.Kept.macDevelopment ]; then&#10;    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$TARGET_BUILD_DIR/$FULL_PRODUCT_NAME" || true&#10;fi'>
+               <EnvironmentBuildable>
+                  <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="101010101010101010101005" BuildableName="Kept.app" BlueprintName="Kept" ReferencedContainer="container:Kept.xcodeproj"/>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PostActions>
       <BuildActionEntries>
          <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="101010101010101010101005" BuildableName="Kept.app" BlueprintName="Kept" ReferencedContainer="container:Kept.xcodeproj"/>
