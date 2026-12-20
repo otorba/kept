@@ -136,6 +136,52 @@ import UserNotifications
         #expect(last.error == nil)
     }
 
+    @Test func firstOpenWaitsForCloudDownloadsEvenWhenABackupExists() async throws {
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let library = try await makeLibrary()
+        let root = library.vault.root
+        try library.vault.backUp(at: .now)
+        let entry = try await library.save(CardSet(title: "From Mac", kind: .general, cards: []), replacing: nil)
+        var waiting: [Vault.OpenError] = [.downloading("vault.json"), .missingVaultFile, .downloading(entry.id + ".json")]
+        let session = VaultSession(defaults: defaults) { url, creating, device in
+            if !waiting.isEmpty { throw waiting.removeFirst() }
+            return try await Library.load(url, creating: creating, device: device)
+        }
+        await session.open(root, creating: false)
+        #expect(session.backupsRoot == nil)
+        #expect(session.error == nil)
+        #expect(session.reconnecting == Vault.OpenError.downloading("vault.json").localizedDescription)
+        await session.resume()
+        #expect(session.reconnecting == Vault.OpenError.missingVaultFile.localizedDescription)
+        await session.resume()
+        #expect(session.reconnecting == Vault.OpenError.downloading(entry.id + ".json").localizedDescription)
+        await session.resume()
+        #expect(session.reconnecting == nil)
+        #expect(session.library?.entries.first?.id == entry.id)
+        let reopened = VaultSession(defaults: defaults)
+        await reopened.resume()
+        #expect(reopened.library?.entries.first?.id == entry.id)
+    }
+
+    @Test func closingDuringFirstDownloadCancelsThePendingSelection() async throws {
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let library = try await makeLibrary()
+        let session = VaultSession(defaults: defaults) { _, _, _ in
+            throw Vault.OpenError.downloading("vault.json")
+        }
+        await session.open(library.vault.root, creating: false)
+        #expect(session.reconnecting != nil)
+        session.close()
+        await session.resume()
+        #expect(session.reconnecting == nil)
+        #expect(session.library == nil)
+        #expect(session.error == nil)
+    }
+
     @Test func damagedVaultCanRecoverFromTheLastDailyCopy() async throws {
         let suite = "app.kept.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

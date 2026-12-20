@@ -5,8 +5,10 @@ import UniformTypeIdentifiers
 @MainActor @Observable
 final class VaultSession {
     private let defaults: UserDefaults
+    private let load: (URL, Bool, DeviceID) async throws -> Library
     private let key: String
     private var access: URL?
+    private var pendingDownload: (url: URL, scoped: Bool)?
     private(set) var library: Library?
     var backupsRoot: URL?
     private(set) var loading = false
@@ -21,7 +23,9 @@ final class VaultSession {
                 NSFileReadUnknownError].contains(problem.code))
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard,
+         load: @escaping (URL, Bool, DeviceID) async throws -> Library = Library.load) {
+        self.load = load
         self.defaults = defaults
         #if DEBUG
         if let id = ProcessInfo.processInfo.environment["KEPT_UI_SESSION"] {
@@ -32,7 +36,15 @@ final class VaultSession {
         key = "lastVault"
     }
 
+    private func cancelDownload() {
+        if let pendingDownload, pendingDownload.scoped {
+            pendingDownload.url.stopAccessingSecurityScopedResource()
+        }
+        pendingDownload = nil
+    }
+
     func close() {
+        cancelDownload()
         reconnecting = nil
         defaults.removeObject(forKey: key)
         backupsRoot = nil
@@ -53,6 +65,10 @@ final class VaultSession {
                 return
             }
             #endif
+            if let pendingDownload {
+                await open(pendingDownload.url, creating: false, resuming: true)
+                return
+            }
             guard let bookmark = defaults.data(forKey: key) else { return }
             var stale = false
             let url = try URL(resolvingBookmarkData: bookmark, options: [.withoutUI],
@@ -69,12 +85,17 @@ final class VaultSession {
     }
 
     func open(_ url: URL, creating: Bool, resuming: Bool = false) async {
-        if !resuming { reconnecting = nil }
+        if !resuming {
+            cancelDownload()
+            reconnecting = nil
+        }
         loading = true
         defer { loading = false }
-        let scoped = url.startAccessingSecurityScopedResource()
+        let retryingDownload = pendingDownload != nil
+        let scoped = pendingDownload?.scoped ?? url.startAccessingSecurityScopedResource()
+        pendingDownload = nil
         do {
-            let loaded = try await Library.load(url, creating: creating, device: library?.vault.device ?? .local())
+            let loaded = try await load(url, creating, library?.vault.device ?? .local())
             remember(loaded)
             if scoped {
                 access?.stopAccessingSecurityScopedResource()
@@ -82,9 +103,16 @@ final class VaultSession {
             }
             backupsRoot = nil
         } catch {
-            if resuming, Self.unavailable(error) {
+            // The picker grant must outlive downloads, even before we have a bookmark.
+            let downloading = if case Vault.OpenError.downloading = error { true } else { false }
+            if !creating, library == nil, backupsRoot == nil,
+               downloading || (resuming && Self.unavailable(error)) {
+                if downloading || retryingDownload {
+                    pendingDownload = (url, scoped)
+                } else if scoped {
+                    url.stopAccessingSecurityScopedResource()
+                }
                 reconnecting = error.localizedDescription
-                if scoped { url.stopAccessingSecurityScopedResource() }
                 return
             }
             reconnecting = nil
@@ -169,6 +197,8 @@ struct RootView: View {
             }
             #endif
             await session.resume()
+        }
+        .task(id: session.reconnecting != nil) {
             while session.reconnecting != nil {
                 do { try await Task.sleep(for: .seconds(4)) } catch { return }
                 guard session.reconnecting != nil else { return }
