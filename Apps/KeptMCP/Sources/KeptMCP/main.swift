@@ -37,7 +37,7 @@ do {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Connect Kept"
-        panel.message = "Allow chats using Kept to read cards and learning reports, including individual study history, and to create sets and add cards in this vault. Requested results are shared with the chat."
+        panel.message = "Allow chats using Kept to read cards and learning reports, including individual study history, and to create sets, add or edit cards and manage which sets appear in Review. Requested results are shared with the chat."
         if panel.runModal() == .OK, let url = panel.url { try select(url) }
     case ["--demo"]:
         let root = directory.appending(path: "Kept Plugin Test \(UUID().uuidString.prefix(6))", directoryHint: .isDirectory)

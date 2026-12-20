@@ -1,13 +1,27 @@
+import CryptoKit
 import Foundation
 import KeptCore
 import MCP
 
-func cardDetails(_ card: Card, in entry: Vault.Entry) -> Arguments {
-    var fields: Arguments = ["set_id": .string(entry.id), "title": .string(entry.set.title),
-                             "card_id": .string(card.id.rawValue), "front": .string(card.front), "back": .string(card.back)]
+func cardText(_ card: Card) -> Arguments {
+    var fields: Arguments = ["front": .string(card.front), "back": .string(card.back)]
     fields["example"] = card.example.map(Value.string)
     if !card.alternatives.isEmpty { fields["alternatives"] = .array(card.alternatives.map(Value.string)) }
     if !card.examples.isEmpty { fields["examples"] = .array(card.examples.map(Value.string)) }
+    return fields
+}
+
+func revision(_ card: Card, in entry: Vault.Entry) -> Value {
+    let single = CardSet(title: entry.set.title, kind: entry.set.kind, cards: [card])
+    return .string(Data(SHA256.hash(data: SetFile.encode(single))).base64EncodedString())
+}
+
+func cardDetails(_ card: Card, in entry: Vault.Entry) -> Arguments {
+    var fields = cardText(card)
+    fields["set_id"] = .string(entry.id)
+    fields["title"] = .string(entry.set.title)
+    fields["card_id"] = .string(card.id.rawValue)
+    fields["revision"] = revision(card, in: entry)
     return fields
 }
 

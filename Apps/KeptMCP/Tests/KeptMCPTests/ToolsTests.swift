@@ -21,14 +21,71 @@ struct ToolsTests {
 
     private let word: Value = ["front":"Linger", "back":"Stay longer", "example":"We linger after lunch."]
 
-    @Test func onlyCreateAndAppendMayWrite() async throws {
+    @Test func onlyExplicitVaultMutationsMayWrite() async throws {
         try await testVault { _, client in
             let tools = try await client.listTools().tools
             let reads: Set<String> = ["list_sets", "search_cards", "get_learning_summary", "get_weak_words",
                 "get_mastered_words", "get_card_history", "get_review_forecast", "get_study_activity",
                 "get_retention_stats", "get_practice_diagnostics"]
-            #expect(Set(tools.map(\.name)) == reads.union(["create_set", "add_cards"]))
+            #expect(Set(tools.map(\.name)) == reads.union(["create_set", "add_cards", "update_card", "set_review_membership"]))
             #expect(Set(tools.filter { $0.annotations.readOnlyHint == true }.map(\.name)) == reads)
+        }
+    }
+
+    @Test func reviewMembershipIsExplicitAndPreservesOtherSettings() async throws {
+        try await testVault { vault, client in
+            var settings = ReviewSettings()
+            settings.weeklyDayGoal = 4
+            settings.include("another", true)
+            try vault.saveSettings(settings, replacing: ReviewSettings())
+            var args: Arguments = ["title":"Office", "kind":"vocabulary", "cards":.array([word])]
+            args["include_in_review"] = "yes"
+            #expect(try await client.callTool(name: "create_set", arguments: args).isError)
+            #expect(try vault.setNames().isEmpty)
+            args["include_in_review"] = true
+            let created = try await client.callTool(name: "create_set", arguments: args)
+            #expect(!created.isError)
+            let id = try #require(created.structuredContent?.objectValue?["set_id"]?.stringValue)
+            var included = settings
+            included.include(id, true)
+            #expect(try vault.readSettings() == included)
+            let list = try await client.report("list_sets")
+            #expect(list["sets"]?.arrayValue?.first?.objectValue?["include_in_review"] == true)
+            #expect(try await client.report("get_learning_summary")["ready_now"] == 1)
+            for _ in 0..<2 {
+                _ = try await client.report("set_review_membership", ["set_id":.string(id), "include_in_review":false])
+            }
+            #expect(try vault.readSettings() == settings)
+            #expect(try await client.callTool(name: "set_review_membership", arguments: ["set_id":"missing", "include_in_review":true]).isError)
+            #expect(try vault.readSettings() == settings)
+        }
+    }
+
+    @Test func cardEditsPreserveIdentityAndRejectStaleOrInvalidPatches() async throws {
+        try await testVault { vault, client in
+            let cards = try CardImport.delimited("linger,stay\nbrief,short")
+            let entry = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+            try vault.append(.init(at: .now, card: cards[0].id, kind: .review(.good)))
+            let log = try Data(contentsOf: vault.ownLog)
+            let found = try await client.report("search_cards", ["query":"linger"])
+            let match = try #require(found["matches"]?.arrayValue?.first?.objectValue)
+            var patch: Arguments = ["set_id":.string(entry.id), "card_id":.string(cards[0].id.rawValue),
+                                    "revision":try #require(match["revision"]),
+                                    "changes":["back":"stay longer", "example":"We linger.", "alternatives":["remain"]]]
+            let result = try await client.report("update_card", patch)
+            #expect(result["revision"] != patch["revision"])
+            let saved = try vault.readSet(named: entry.id)
+            #expect(saved.cards[0] == Card(id: cards[0].id, front: "linger", back: "stay longer", example: "We linger.", alternatives: ["remain"]))
+            #expect(saved.cards[1] == cards[1])
+            patch["changes"] = ["back":"stale"]
+            #expect(try await client.callTool(name: "update_card", arguments: patch).isError)
+            patch["revision"] = result["revision"]
+            for bad: Value in [["front":" BRIEF "], ["id":"new"], ["back":" "], ["examples":false], [:]] {
+                patch["changes"] = bad
+                #expect(try await client.callTool(name: "update_card", arguments: patch).isError)
+            }
+            #expect(try vault.readSet(named: entry.id) == saved)
+            #expect(try Data(contentsOf: vault.ownLog) == log)
         }
     }
 
