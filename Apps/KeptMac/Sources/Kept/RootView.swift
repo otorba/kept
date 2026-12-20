@@ -123,7 +123,11 @@ final class VaultSession {
             } else if scoped {
                 url.stopAccessingSecurityScopedResource()
             }
-            self.error = error.localizedDescription
+            if !creating, error as? Vault.OpenError == .missingVaultFile {
+                self.error = "Cannot read vault.json in “\(url.lastPathComponent)”. Select the folder containing vault.json and make sure it’s downloaded."
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 

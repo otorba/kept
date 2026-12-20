@@ -136,6 +136,20 @@ import UserNotifications
         #expect(last.error == nil)
     }
 
+    @Test func pickerIdentifiesTheSelectedFolderWhenTheVaultHeaderIsMissing() async throws {
+        let suite = "app.kept.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let library = try await makeLibrary()
+        let session = VaultSession(defaults: defaults)
+        await session.open(library.vault.setsFolder, creating: false)
+        let message = try #require(session.error)
+        #expect(message.contains("“sets”"))
+        #expect(message.contains("vault.json"))
+        #expect(session.reconnecting == nil)
+        #expect(session.backupsRoot == nil)
+    }
+
     @Test func firstOpenWaitsForCloudDownloadsEvenWhenABackupExists() async throws {
         let suite = "app.kept.tests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
