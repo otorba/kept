@@ -74,6 +74,13 @@ requires a later, valid expiry. If the device is unavailable or Apple returns
 the same expiry, retry with `Scripts/release --renew`. A missed renewal can
 temporarily prevent Kept from opening. Leave the app installed for the retry.
 
+## Private ChatGPT plugin for Mac
+
+[Connect Kept to a local desktop chat](Apps/KeptMCP/Plugin/README.md) to create sets,
+append vocabulary and search the selected vault. Run the server tests with
+`swift test -c release --package-path Apps/KeptMCP`. The Swift MCP SDK is a dependency
+of the separate Mac helper only.
+
 ## Vault and cards
 
 Choose an empty folder to create a vault or select the folder containing an existing

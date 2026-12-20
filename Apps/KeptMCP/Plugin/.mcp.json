@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "kept": {
+      "command": "./KeptMCP",
+      "cwd": "bin"
+    }
+  }
+}

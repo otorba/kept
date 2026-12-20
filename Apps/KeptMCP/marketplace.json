@@ -1,0 +1,12 @@
+{
+  "name": "kept-local",
+  "interface": { "displayName": "Kept on this Mac" },
+  "plugins": [
+    {
+      "name": "kept",
+      "source": { "source": "local", "path": "./plugins/kept" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

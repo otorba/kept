@@ -1,0 +1,25 @@
+#!/bin/zsh -f
+set -euo pipefail
+cd "${0:A:h:h}/Apps/KeptMCP"
+market="$HOME/Library/Application Support/Kept/Marketplace"
+plugin="$market/plugins/kept"
+server="$plugin/bin/KeptMCP"
+case ${1:-} in
+  install)
+    swift build -c release
+    mkdir -p "$market/.agents/plugins" "$plugin/bin"
+    cp marketplace.json "$market/.agents/plugins/marketplace.json"
+    ditto Plugin "$plugin"
+    install -m 755 .build/release/KeptMCP "$server"
+    codesign --verify --strict "$server"
+    codex plugin marketplace add "$market"
+    codex plugin add kept@kept-local
+    ;;
+  choose|demo)
+    exec "$server" "--$1"
+    ;;
+  *)
+    echo "Usage: Scripts/kept-plugin install | demo | choose" >&2
+    exit 2
+    ;;
+esac
