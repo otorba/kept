@@ -152,8 +152,7 @@ public struct StudyProgress: Sendable {
 
     public func plan(entries: [Vault.Entry], settings: ReviewSettings, at now: Date,
                      calendar: Calendar = .current) -> ReviewPlan {
-        let start = calendar.date(bySettingHour: 4, minute: 0, second: 0, of: now)!
-        let today = now < start ? calendar.date(byAdding: .day, value: -1, to: start)! : start
+        let today = calendar.studyDay(containing: now)
         let days = (0...7).map { calendar.date(byAdding: .day, value: $0, to: today)! }
         var plan = ReviewPlan(days: Array(days.prefix(7)))
         var reviews = settings.reviews
@@ -206,6 +205,13 @@ public struct StudyProgress: Sendable {
         }
         plan.forecast[0] = plan.cards.count
         return plan
+    }
+}
+
+extension Calendar {
+    public func studyDay(containing now: Date) -> Date {
+        let start = date(bySettingHour: 4, minute: 0, second: 0, of: now)!
+        return now < start ? date(byAdding: .day, value: -1, to: start)! : start
     }
 }
 
