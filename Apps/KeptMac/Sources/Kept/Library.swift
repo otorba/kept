@@ -218,16 +218,37 @@ final class Library {
         entries.removeAll { $0.id == entry.id }
     }
 
-    func gradeEvent(_ id: CardID, _ grade: Grade, at time: Date) -> ProgressEvent {
+    func gradeEvent(_ id: CardID, _ grade: Grade, at time: Date, attempt: StudyAttempt? = nil) -> ProgressEvent {
         let check = settings.bringsBack && aside.needsCheck(id, at: time)
-        return .init(at: time, card: id, kind: check && grade != .again ? .aside : .review(grade))
+        return .card(at: time, id: id, kind: check && grade != .again ? .aside : .review(grade), attempt: attempt)
+    }
+
+    func submitTest(_ bank: QuestionBank, questions: [TestQuestion], answers: [CardID: String]) async throws {
+        let now = Date.now
+        try await record(questions.map { question in
+            let prompt: StudyAttempt.Prompt = switch question.kind {
+            case .choice: .choice
+            case .trueFalse: .trueFalse
+            case .written: .typing
+            case .example: .cloze
+            }
+            let response = answers[question.id] ?? ""
+            let attempt = bank.attempt(for: question.card, response: response, vocabulary: question.vocabulary,
+                                       correct: question.accepts(response), mode: .test, prompt: prompt)
+            return .practice(at: now, id: question.id, attempt: attempt)
+        })
     }
 
     func record(_ event: ProgressEvent) async throws {
+        try await record([event])
+    }
+
+    func record(_ events: [ProgressEvent]) async throws {
+        guard !events.isEmpty else { return }
         let create = !hasOwnLog
-        try await write { try $0.append(event, createIfMissing: create) }
+        try await write { try $0.append(events, createIfMissing: create) }
         hasOwnLog = true
-        progress.apply(event, scheduler: scheduler)
+        for event in events { progress.apply(event, scheduler: scheduler) }
     }
 
     func mark(for id: CardID, at now: Date) -> SetAside.Mark? {

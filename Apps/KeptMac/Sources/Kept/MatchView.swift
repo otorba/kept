@@ -91,12 +91,11 @@ struct MatchView: View {
     }
 
     private func save() {
-        guard let ms = round.result else { return }
         saving = true
         Task {
             defer { saving = false }
             do {
-                try await library.record(.match(at: .now, set: entry.id, ms: ms))
+                try await round.save(to: library, set: entry.id)
                 unsaved = false
             } catch {
                 unsaved = true

@@ -288,6 +288,10 @@ import UserNotifications
 
         let other = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
         #expect(other.schedules == library.schedules)
+        let attempt = try #require(other.vault.readProgress().first?.event.attempt)
+        #expect(attempt.prompt == .selfGrade)
+        #expect(attempt.ms != nil)
+        #expect(attempt.outcome == (grade == .again ? .wrong : .correct))
         #expect(other.stats(for: entry, at: .now).active == 1)
         let next = Flashcards(library: other, entry: entry)
         #expect(next.total == 1)
@@ -346,7 +350,7 @@ import UserNotifications
             session.check(card.front)
             try await session.advance()
         }
-        #expect(try library.vault.readProgress().count == 2)
+        #expect(try library.vault.readProgress().compactMap(\.event.kind).count == 2)
         #expect(report.correct == 0)
         let missed = try #require(session.current)
         #expect(session.options.isEmpty)
@@ -361,7 +365,7 @@ import UserNotifications
         try await session.advance()
         #expect(session.current == nil)
         let events = try library.vault.readProgress()
-        #expect(events.map(\.event.kind) == [.review(.again), .review(.again), .review(.again), .review(.good)])
+        #expect(events.compactMap(\.event.kind) == [.review(.again), .review(.again), .review(.again), .review(.good)])
         #expect(library.schedules[missed.id]?.phase == .learning(step: 0))
         #expect(library.schedules[other.id]?.phase == .learning(step: 1))
         if automatic {
@@ -421,7 +425,10 @@ import UserNotifications
         #expect(report.correct == 0)
         let other = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
         #expect(other.schedules[card.id]?.phase == .relearning(step: 0))
-        #expect(try other.vault.readProgress().map(\.event.kind) == [.review(.easy), .review(.easy), .review(.again)])
+        let events = try other.vault.readProgress()
+        #expect(events.compactMap(\.event.kind) == [.review(.easy), .review(.easy), .review(.again)])
+        #expect(events.compactMap { $0.event.attempt?.prompt } == [.cloze, .typing, .typing])
+        #expect(events.last?.event.attempt?.hint == true)
     }
 
     @Test func mixedReviewOnlyIntroducesNewVocabulary() async throws {
@@ -454,7 +461,7 @@ import UserNotifications
         try await session.advance()
         #expect(report.correct == 3)
         #expect(session.current == nil)
-        #expect(try library.vault.readProgress().count == 4)
+        #expect(try library.vault.readProgress().compactMap(\.event.kind).count == 4)
     }
 
     @Test func introductionsStopAtFiveAndNeverGradeUnfinishedWords() async throws {
@@ -469,14 +476,14 @@ import UserNotifications
             try await session.advance()
         }
         #expect(Array(session.introductions) == [cards[5]])
-        #expect(try library.vault.readProgress().isEmpty)
+        #expect(try library.vault.readProgress().compactMap(\.event.kind).isEmpty)
         session.nextWord()
         session.check(cards[5].front)
         try await session.advance()
         #expect(session.round == 2)
         #expect(session.options.isEmpty)
         #expect(session.introductions.isEmpty)
-        #expect(try library.vault.readProgress().isEmpty)
+        #expect(try library.vault.readProgress().compactMap(\.event.kind).isEmpty)
         let write = Practice(library: library, entry: entry, mode: .write)
         #expect(write.introductions.isEmpty)
         #expect(write.options.isEmpty)
@@ -517,6 +524,37 @@ import UserNotifications
         #expect(write.current == nil)
         let events = try library.vault.readProgress()
         #expect(events.compactMap(\.event.kind) == [.review(.again), .review(.good), .review(.good), .review(.again)])
+        let attempts = events.compactMap(\.event.attempt)
+        #expect(attempts.map(\.prompt) == [.choice, .choice, .choice, .typing, .typing, .typing, .typing, .typing])
+        #expect(attempts.first?.confusedWith == cards[1].id)
+        #expect(attempts.last?.retry == true)
+        #expect(attempts.suffix(3).map(\.outcome) == [.overridden, .blank, .correct])
+        #expect(attempts.allSatisfy { $0.ms != nil })
+    }
+
+    @Test func spellingDiagnosticsKeepPrivateInputOutOfLogs() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("linger,stay\nother,different")
+        let session = Practice(library: library, cards: cards, title: "Words", vocabulary: true, mode: .write)
+        session.check("lingre")
+        try await session.advance()
+        session.check("private string")
+        try await session.advance()
+        let events = try library.vault.readProgress()
+        #expect(events.compactMap { $0.event.attempt?.outcome } == [.acceptedTypo, .wrong])
+        #expect(!String(decoding: try Data(contentsOf: library.vault.ownLog), as: UTF8.self).contains("private string"))
+    }
+
+    @Test func submittedTestDoesNotScheduleOrStoreText() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("linger,stay")
+        let bank = QuestionBank(cards: cards)
+        let questions = bank.test(cards: cards, vocabulary: true)
+        try await library.submitTest(bank, questions: questions, answers: [cards[0].id: "lingre"])
+        let events = try library.vault.readProgress()
+        #expect(events.compactMap { $0.event.attempt?.outcome } == [.typo])
+        #expect(events.first?.event.attempt?.mode == .test)
+        #expect(library.schedules.isEmpty)
     }
 
     @Test func matchingPenalizesMissesAndKeepsBestAcrossDevices() async throws {
@@ -524,7 +562,7 @@ import UserNotifications
         let cards = [Card(id: .random(), front: "one", back: "1"), Card(id: .random(), front: "two", back: "2")]
         let game = MatchRound(cards: cards)
         let first = game.tiles[0]
-        let other = try #require(game.tiles.first { $0.card.id != first.card.id })
+        let other = try #require(game.tiles.first { $0.card.id != first.card.id && $0.front != first.front })
         game.pick(first)
         game.pick(other)
         #expect(game.penalty == 1)
@@ -532,7 +570,10 @@ import UserNotifications
         for tile in game.tiles.sorted(by: { $0.card.id < $1.card.id }) { game.pick(tile) }
         let ms = try #require(game.result)
         #expect(ms >= 1000)
-        try await library.record(.match(at: .now, set: "a", ms: ms))
+        try await game.save(to: library, set: "a")
+        let attempts = try library.vault.readProgress().compactMap(\.event.attempt)
+        #expect(attempts.map(\.outcome) == [.wrong, .correct, .correct])
+        #expect(attempts.first?.confusedWith == other.card.id)
         let phone = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
         try await phone.record(.match(at: .now, set: "a", ms: ms + 1000))
         #expect(phone.bestTimes["a"] == ms)

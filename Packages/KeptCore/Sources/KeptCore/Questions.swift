@@ -58,6 +58,7 @@ extension Card {
 /// Distinct terms and definitions prevent ambiguous pairs and multiple right options.
 public struct QuestionBank: Sendable {
     private var pairs: [Card]
+    private var answers: [String: CardID?] = [:]
     private var indices: [CardID: Int] = [:]
 
     public init(cards: [Card]) {
@@ -65,6 +66,9 @@ public struct QuestionBank: Sendable {
         var backs: Set<String> = []
         var pairs: [Card] = []
         for card in cards.shuffled() {
+            let key = Card.normalized(card.front)
+            // An ambiguous term is never evidence of confusing two specific cards.
+            answers.updateValue(answers[key] == nil ? card.id : nil, forKey: key)
             let front = card.front.lowercased()
             let back = card.back.lowercased()
             guard !fronts.contains(front), !backs.contains(back) else { continue }
@@ -83,6 +87,23 @@ public struct QuestionBank: Sendable {
             pairs[index] = last
             indices[last.id] = index
         }
+    }
+
+    public func attempt(for card: Card, response: String, vocabulary: Bool, correct: Bool,
+                        mode: StudyAttempt.Mode, prompt: StudyAttempt.Prompt, ms: Int? = nil,
+                        overridden: Bool = false, retry: Bool = false, hint: Bool = false) -> StudyAttempt {
+        let term = Card.normalized(response)
+        let outcome: StudyAttempt.Outcome
+        let typed = prompt == .typing || prompt == .cloze
+        if overridden { outcome = .overridden }
+        else if term.isEmpty { outcome = .blank }
+        else if typed && vocabulary && !card.accepts(response, vocabulary: true, allowTypo: false)
+                    && card.accepts(response, vocabulary: true, allowTypo: true) {
+            outcome = correct ? .acceptedTypo : .typo
+        } else { outcome = correct ? .correct : .wrong }
+        let other = !correct && !overridden && prompt != .trueFalse ? answers[term] ?? nil : nil
+        return StudyAttempt(mode: mode, prompt: prompt, outcome: outcome, ms: ms,
+                            confusedWith: other == card.id ? nil : other, retry: retry, hint: hint)
     }
 
     public func matchPairs() -> [Card] { Array(pairs.prefix(6)) }
@@ -138,7 +159,7 @@ public struct TestQuestion: Identifiable, Sendable {
 
     public let card: Card
     public let kind: Kind
-    let vocabulary: Bool
+    public let vocabulary: Bool
     public var id: CardID { card.id }
 
     public var answer: String {

@@ -3,11 +3,15 @@ import KeptUI
 import SwiftUI
 
 struct TestView: View {
+    let library: Library
     let title: String
     let cards: [Card]
     let vocabulary: Bool
     let finish: () -> Void
     let study: ([Card]) -> Void
+    @State private var bank = QuestionBank(cards: [])
+    @State private var saving = false
+    @State private var error: String?
     @State private var questions: [TestQuestion] = []
     @State private var answers: [CardID: String] = [:]
     @State private var started = ContinuousClock.now
@@ -21,7 +25,7 @@ struct TestView: View {
                 if elapsed == nil {
                     if compact { Text("Test").bold() }
                     Text("^[\(questions.count) questions](inflect: true)")
-                    Button("Submit test") { elapsed = started.duration(to: .now) }.buttonStyle(ActionStyle(primary: true))
+                    Button("Submit test", action: submit).buttonStyle(ActionStyle(primary: true))
                 } else {
                     if compact { Text("Test result").font(.headline) }
                     Button("New test", action: restart).buttonStyle(ActionStyle())
@@ -44,10 +48,23 @@ struct TestView: View {
             .id(elapsed != nil)
         }
         .background(Palette.inset.ignoresSafeArea()).onAppear(perform: restart)
+        .disabled(saving).fileAlert($error)
+    }
+
+    private func submit() {
+        let duration = started.duration(to: .now)
+        saving = true
+        Task {
+            defer { saving = false }
+            do { try await library.submitTest(bank, questions: questions, answers: answers) }
+            catch { self.error = error.localizedDescription }
+            elapsed = duration
+        }
     }
 
     private func restart() {
-        questions = QuestionBank(cards: cards).test(cards: cards, vocabulary: vocabulary)
+        bank = QuestionBank(cards: cards)
+        questions = bank.test(cards: cards, vocabulary: vocabulary)
         answers = [:]
         elapsed = nil
         expanded = false

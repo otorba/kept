@@ -38,7 +38,7 @@ struct LibraryView: View {
             }
         case .match(let entry): MatchView(library: library, entry: entry) { session = nil }
         case .test(let entry):
-            TestView(title: entry.set.title, cards: library.activeCards(in: entry),
+            TestView(library: library, title: entry.set.title, cards: library.activeCards(in: entry),
                      vocabulary: entry.set.kind == .vocabulary, finish: { session = nil }) { missed in
                 session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed))
             }

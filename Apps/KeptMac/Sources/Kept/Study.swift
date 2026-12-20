@@ -2,6 +2,13 @@ import Foundation
 import KeptCore
 import Observation
 
+extension Duration {
+    var milliseconds: Int {
+        let parts = components
+        return Int(parts.seconds) * 1000 + Int(parts.attoseconds / 1_000_000_000_000_000)
+    }
+}
+
 enum StudyMode: String, CaseIterable {
     case flashcards = "Flashcards", learn = "Learn", write = "Write", match = "Match", test = "Test"
 
@@ -38,6 +45,9 @@ final class Practice {
     private(set) var response: String?
     private(set) var correct = false
     private(set) var saving = false
+    private var started = ContinuousClock.now
+    private var answerMS = 0
+    private var usedHint = false
     private var answeredAt = Date.now
 
     convenience init(library: Library, entry: Vault.Entry, mode: StudyMode) {
@@ -101,6 +111,7 @@ final class Practice {
     }
 
     private func prepareQuestion() {
+        started = .now
         guard let current, mode == .learn, !typing.contains(current.id) else {
             return
         }
@@ -120,6 +131,8 @@ final class Practice {
 
     func check(_ text: String) {
         guard introductions.isEmpty, let current, response == nil else { return }
+        answerMS = started.duration(to: .now).milliseconds
+        usedHint = hint != nil
         answeredAt = .now
         response = text
         correct = options.isEmpty
@@ -136,19 +149,22 @@ final class Practice {
         let needsRecall = passed && movesToTyping
         let adaptive = mode == .learn && isVocabulary(current)
         let shouldGrade = adaptive ? !needsRecall && misses[current.id] == nil : round == 1
-        let event: ProgressEvent?
+        let event: ProgressEvent
         if setAside {
             event = .init(at: .now, card: current.id, kind: .aside)
-        } else if shouldGrade {
-            event = library.gradeEvent(current.id, passed ? .good : .again, at: answeredAt)
-        } else {
-            event = nil
-        }
-        if let event {
-            try await library.record(event)
-            if !setAside { review?.answered(current, passed: passed) }
-        }
-        if event?.kind == .aside {
+        } else if let response {
+            let attempt = bank.attempt(for: current, response: response, vocabulary: isVocabulary(current),
+                                       correct: correct, mode: review != nil ? .review : mode == .learn ? .learn : .write,
+                                       prompt: !options.isEmpty ? .choice : context == nil ? .typing : .cloze,
+                                       ms: answerMS, overridden: override && !correct,
+                                       retry: misses[current.id] != nil || (round > 1 && !adaptive), hint: usedHint)
+            event = shouldGrade
+                ? library.gradeEvent(current.id, passed ? .good : .again, at: answeredAt, attempt: attempt)
+                : .practice(at: answeredAt, id: current.id, attempt: attempt)
+        } else { return }
+        try await library.record(event)
+        if !setAside && shouldGrade { review?.answered(current, passed: passed) }
+        if event.kind == .aside {
             typing.remove(current.id)
             bank.remove(current.id)
         } else if passed && !needsRecall {
@@ -183,6 +199,7 @@ final class MatchRound {
     private let start = ContinuousClock.now
     private(set) var selected: Tile?
     private(set) var matched: Set<CardID> = []
+    private var attempts: [ProgressEvent] = []
     private(set) var penalty = 0
     private(set) var result: Int?
 
@@ -194,8 +211,12 @@ final class MatchRound {
 
     var milliseconds: Int {
         if let result { return result }
-        let elapsed = start.duration(to: .now).components
-        return (Int(elapsed.seconds) + penalty) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
+        return start.duration(to: .now).milliseconds + penalty * 1000
+    }
+
+    func save(to library: Library, set: String) async throws {
+        guard let result else { return }
+        try await library.record(attempts + [.match(at: .now, set: set, ms: result)])
     }
 
     func pick(_ tile: Tile) {
@@ -203,7 +224,11 @@ final class MatchRound {
         guard let first = selected else { selected = tile; return }
         selected = nil
         if first.id == tile.id { return }
-        if first.card.id == tile.card.id {
+        let correct = first.card.id == tile.card.id
+        let attempt = StudyAttempt(mode: .match, prompt: .pair, outcome: correct ? .correct : .wrong,
+                                   confusedWith: correct || first.front == tile.front ? nil : tile.card.id)
+        attempts.append(.practice(at: .now, id: first.card.id, attempt: attempt))
+        if correct {
             matched.insert(tile.card.id)
             if matched.count * 2 == tiles.count { result = milliseconds }
         } else {

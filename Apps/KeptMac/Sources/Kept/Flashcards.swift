@@ -9,6 +9,8 @@ final class Flashcards {
     let total: Int
     let review: ReviewSummary?
     private var remaining: ArraySlice<Card>
+    private var started = ContinuousClock.now
+    private var firstRevealMS: Int?
     private(set) var revealedAt: Date?
     private(set) var saving = false
 
@@ -28,6 +30,7 @@ final class Flashcards {
     var position: Int { total - remaining.count + 1 }
 
     func flip(at now: Date = .now) {
+        if firstRevealMS == nil { firstRevealMS = started.duration(to: .now).milliseconds }
         revealedAt = revealedAt == nil ? now : nil
     }
 
@@ -44,12 +47,16 @@ final class Flashcards {
         defer { saving = false }
         if let grade {
             guard let revealedAt else { return }
-            try await library.record(library.gradeEvent(current.id, grade, at: revealedAt))
+            let attempt = StudyAttempt(mode: review == nil ? .flashcards : .review, prompt: .selfGrade,
+                                       outcome: grade == .again ? .wrong : .correct, ms: firstRevealMS)
+            try await library.record(library.gradeEvent(current.id, grade, at: revealedAt, attempt: attempt))
             review?.answered(current, passed: grade != .again)
         } else {
             try await library.record(.init(at: .now, card: current.id, kind: .aside))
         }
         remaining.removeFirst()
+        started = .now
+        firstRevealMS = nil
         revealedAt = nil
     }
 }

@@ -272,6 +272,12 @@ public struct Vault: Sendable {
 
     /// Appends one event to this device's log. Never touches another device's log.
     public func append(_ event: ProgressEvent, createIfMissing: Bool = true) throws {
+        try append([event], createIfMissing: createIfMissing)
+    }
+
+    /// One coordinated append for a submitted test or completed Match round.
+    public func append(_ events: [ProgressEvent], createIfMissing: Bool = true) throws {
+        guard !events.isEmpty else { return }
         try coordinated {
             try validateHeader()
             let fileManager = FileManager.default
@@ -287,7 +293,7 @@ public struct Vault: Sendable {
             let handle = try FileHandle(forUpdating: ownLog)
             defer { try? handle.close() }
 
-            var line = ProgressLog.line(for: event)
+            var line = events.reduce(into: Data()) { $0.append(ProgressLog.line(for: $1)) }
             let end = try handle.seekToEnd()
             if end > 0 {
                 try handle.seek(toOffset: end - 1)
