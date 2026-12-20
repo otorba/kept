@@ -1,13 +1,13 @@
 {
   "name": "kept",
-  "version": "0.3.0",
-  "description": "Practice weak vocabulary, analyze learning progress and save flashcards in the Kept vault selected on this Mac.",
+  "version": "0.4.0",
+  "description": "Practice weak vocabulary, get weekly reports, check similar words, edit cards and manage Review in the Kept vault selected on this Mac.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Kept",
     "shortDescription": "Study your words and track progress in Kept.",
     "category": "Productivity",
-    "defaultPrompt": ["Quiz me on five weak words from Kept", "How did my Kept reviews go this week?", "Turn the vocabulary we discussed into a new Kept set"]
+    "defaultPrompt": ["Quiz me on five weak words from Kept", "Give me my Kept weekly report and a practice plan.", "Turn these words into a Kept set and include it in Review."]
   }
 }

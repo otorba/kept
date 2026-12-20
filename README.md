@@ -30,11 +30,16 @@ regenerate the opaque 1024-pixel icon in the iPhone asset catalog.
 
 On the development Mac, run `Scripts/release --push` from the repository root when
 you want to publish the current commit to the same branch on `origin`. The command
-tests KeptCore and KeptMac, verifies the Mac bundle and builds for the iPhone simulator
+tests KeptCore, KeptMac and KeptMCP, verifies the Mac bundle and builds for the iPhone simulator
 before pushing. It builds from a temporary copy of the commit, so local edits stay
 out of the release. Both apps use the commit count as the build number.
 
-After a successful push, the command replaces `Apps/KeptMac/.build/Kept.app`.
+After a successful push, the command updates an installed, enabled Kept plugin. Open
+a new chat to use the updated tools. When Mac, iPhone and shared package sources are
+unchanged from the previous remote revision, it skips both app installations. The
+iPhone renewal schedule continues using the last installed build.
+
+When native code changes, the command replaces `Apps/KeptMac/.build/Kept.app`.
 Quit and reopen Kept to use the new version if it was running. Other copies of the
 app stay untouched. An ordinary `git push` has no installation step.
 
@@ -77,7 +82,7 @@ temporarily prevent Kept from opening. Leave the app installed for the retry.
 ## Private ChatGPT plugin for Mac
 
 [Connect Kept to a local desktop chat](Apps/KeptMCP/Plugin/README.md) to create sets,
-append vocabulary, practice weak words and analyze progress in the selected vault. Run the server tests with
+edit cards, manage Review membership, check for similar vocabulary, practice weak words and get weekly reports in the selected vault. Run the server tests with
 `swift test -c release --package-path Apps/KeptMCP`. The Swift MCP SDK is a dependency
 of the separate Mac helper only.
 

@@ -1,6 +1,6 @@
 # Kept for ChatGPT on Mac
 
-Use a private desktop plugin to practice vocabulary, analyze progress, create sets and add words to an existing Kept vault.
+Use a private desktop plugin to practice vocabulary, analyze progress, create sets, add or edit cards and manage Review membership in an existing Kept vault.
 The Swift helper runs locally over standard input and output. It does not open a network port.
 The helper sends tool results to the calling chat. A search can return card text, and a set
 listing includes titles and counts. Use a vault whose contents you are comfortable sharing
@@ -39,6 +39,8 @@ and individual histories. No full progress log or device IDs are returned. The p
 cannot grade cards. Both desktop and iPhone study sessions contribute once their
 logs reach this vault.
 
+- `get_weekly_report` compares the last seven study days including today with the preceding seven for retention. It returns activity, new terms, recall and recognition, goal progress, a forecast and up to five practice prompts. Weekly goals start Monday at 4 am. Ask for the report in chat whenever you want it.
+- `generate_exercises` selects active words with unresolved mistakes in the requested period. Practice confusion pairs, spelling, missing terms or recall from definitions. Chat receives an answer key. Ask it to present one prompt at a time.
 - `get_learning_summary` counts active cards by level and distinct normalized vocabulary fronts.
 - `get_weak_words` ranks active vocabulary by recent misses, then Hard grades. Misses include
   Again and incorrect first attempts on tests. `get_mastered_words` uses Kept’s FSRS level.
@@ -65,9 +67,11 @@ Raw typed responses stay in the study session.
 
 - `list_sets` returns the vault name and each set's title, type, ID and card count.
 - `search_cards` returns up to 50 cards matching a term, definition, alternative answer or example.
-- `create_set` creates a vocabulary or general set with at least one card. Enable
-  Include in Review in Kept if you want to schedule the new set.
-- `add_cards` appends to a set selected by ID. Both write tools skip matching fronts
+- `find_similar_cards` checks a proposed front, optional definition and up to ten related terms against saved vocabulary. It returns up to ten candidates with reasons. Local English language models supplement matching saved answers, definitions and supplied synonyms when available. Similar meaning is a suggestion and never triggers a merge.
+- `create_set` creates a vocabulary or general set with at least one card. Pass `include_in_review: true` to opt in. If the set saves but the settings change concurrently, the result includes `review_error`. Check membership with `list_sets` and retry only the membership change.
+- `set_review_membership` takes the set ID and a boolean `include_in_review`.
+- `update_card` takes the set ID, card ID and revision from search plus a `changes` object containing only fields to edit. Edits preserve card IDs and history. Lists replace the specified field. A changed card requires a fresh lookup.
+- `add_cards` appends to a set selected by ID. Creation and append skip matching fronts
   regardless of capitalization or extra spaces. Existing definitions are preserved.
   Duplicate titles are rejected on creation. A matching vocabulary term in another
   set stops the save. Only retry with `allow_repeated_terms` after confirming the repeat.
@@ -76,10 +80,12 @@ Vocabulary cards accept an `alternatives` list of additional answers and an `exa
 list of extra sentences alongside the first `example`. Update the Mac app, phone and
 plugin together before editing these cards. Older writers can discard these fields.
 
-The tools cannot select another folder, delete or replace cards, or modify progress.
+The tools cannot select another folder, delete cards, or modify progress. Card edits and Review membership can change what you study next.
 Kept loads the changed sets when browsing. If you use iCloud Drive, the folder
 provider syncs the changes to the iPhone. Avoid editing the same set on both devices
 while offline.
+
+After a push, the release script updates an enabled local plugin from the tested commit. A new chat picks up the changes. The selected vault stays the same. Plugin-only pushes leave the installed apps and signing renewal record in place.
 
 ## Troubleshooting
 

@@ -128,7 +128,7 @@ private func save(_ arguments: Arguments, in vault: Vault, existing: Vault.Entry
 }
 
 func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
-    let server = Server(name: "kept", version: "0.3.0")
+    let server = Server(name: "kept", version: "0.4.0")
     let string: Value = ["type": "string", "minLength": 1]
     let strings: Value = ["type": "array", "items": string]
     let repeats: Value = ["type": "boolean", "default": false,
