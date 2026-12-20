@@ -59,17 +59,8 @@ final class Practice {
     private var answeredAt = Date.now
 
     convenience init(library: Library, entry: Vault.Entry, mode: StudyMode) {
-        self.init(library: library, cards: library.activeCards(in: entry), title: entry.set.title,
-                  vocabulary: entry.set.kind == .vocabulary, mode: mode)
-    }
-
-    init(library: Library, cards: [Card], title: String, vocabulary: Bool, mode: StudyMode, review: ReviewSummary? = nil) {
-        self.library = library
-        self.mode = mode
-        self.title = title
-        self.vocabulary = vocabulary
-        self.review = review
-        byID = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
+        let cards = library.activeCards(in: entry)
+        let queue: [Card]
         let issues = library.progress.difficulties
         if mode.practiceOnly {
             let ranked = cards.filter { mode == .spelling || issues[$0.id] != nil }.sorted { a, b in
@@ -80,9 +71,24 @@ final class Practice {
                 let first = lhs?.lastMiss ?? .distantPast, second = rhs?.lastMiss ?? .distantPast
                 return first == second ? a.id < b.id : first > second
             }
-            self.cards = mode == .focus ? Array(ranked.prefix(10)) : ranked
-        } else { self.cards = cards }
-        bank = QuestionBank(cards: cards)
+            queue = mode == .focus ? Array(ranked.prefix(10)) : ranked
+        } else { queue = cards }
+        self.init(library: library, cards: queue, title: entry.set.title,
+                  vocabulary: entry.set.kind == .vocabulary, mode: mode, optionsFrom: cards)
+    }
+
+    /// An explicit queue (Review or a selected word) is already filtered.
+    init(library: Library, cards: [Card], title: String, vocabulary: Bool, mode: StudyMode,
+         review: ReviewSummary? = nil, optionsFrom pool: [Card]? = nil) {
+        self.library = library
+        self.mode = mode
+        self.title = title
+        self.vocabulary = vocabulary
+        self.review = review
+        self.cards = cards
+        let candidates = pool ?? cards
+        byID = Dictionary(uniqueKeysWithValues: candidates.lazy.map { ($0.id, $0) })
+        bank = QuestionBank(cards: candidates)
         prepare()
     }
 

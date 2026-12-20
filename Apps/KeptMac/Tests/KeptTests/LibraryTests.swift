@@ -558,6 +558,20 @@ import UserNotifications
         #expect(try library.vault.readProgress().first?.event.attempt?.outcome == .correct)
     }
 
+    @Test func explicitFocusSelectionPracticesAWordWithoutAnOutstandingMiss() async throws {
+        let library = try await makeLibrary()
+        let card = Card(id: .random(), front: "change", back: "alter")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: [card]), replacing: nil)
+        #expect(Practice(library: library, entry: entry, mode: .focus).current == nil)
+        let session = Practice(library: library, cards: [card], title: entry.set.title, vocabulary: true, mode: .focus)
+        #expect(session.current == card)
+        session.check(card.front)
+        try await session.advance()
+        #expect(session.current == nil)
+        #expect(library.schedules.isEmpty)
+        #expect(try library.vault.readProgress().first?.event.attempt?.mode == .focus)
+    }
+
     @Test func focusPrioritizesMistakesAndRespectsSetAside() async throws {
         let library = try await makeLibrary()
         let cards = try CardImport.delimited("affect,influence\neffect,result\nother,remaining\nspare,extra")
