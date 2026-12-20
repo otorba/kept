@@ -11,7 +11,7 @@ extension Card {
         return [front.replacing(/[()]/, with: ""), shortTerm].filter { !$0.isEmpty }
     }
 
-    private static func normalized(_ text: String) -> String {
+    public static func normalized(_ text: String) -> String {
         text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 

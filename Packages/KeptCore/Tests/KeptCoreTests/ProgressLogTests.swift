@@ -83,6 +83,26 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         return try Vault(creating: root, device: device(id))
     }
 
+    @Test func inspectingSetsDoesNotWriteGeneratedIDs() throws {
+        let vault = try makeVault()
+        let file = vault.setFile(named: "terms")
+        let data = Data(#"{"format":"flashcards/1","title":"Terms","kind":"vocabulary","cards":[{"front":"a","back":"b"}]}"#.utf8)
+        try data.write(to: file)
+        #expect(try vault.readSets(persistAssignedIDs: false).first?.set.title == "Terms")
+        #expect(try Data(contentsOf: file) == data)
+    }
+
+    @Test func repeatedCreationDoesNotDuplicateTheSet() throws {
+        let vault = try makeVault()
+        let first = CardSet(title: "My words", kind: .vocabulary, cards: [])
+        _ = try vault.save(first, replacing: nil)
+        let retry = CardSet(title: " MY   Words ", kind: .vocabulary, cards: [])
+        #expect(throws: Vault.LibraryError.duplicateTitle) {
+            try vault.save(retry, replacing: nil, requireUniqueTitle: true)
+        }
+        #expect(try vault.setNames().count == 1)
+    }
+
     @Test func concurrentEditorsCannotBothReplaceTheSameSet() async throws {
         let vault = try makeVault()
         let cards = (0..<300).map { Card(id: .random(), front: "Word \($0)", back: "Definition") }

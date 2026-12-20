@@ -129,6 +129,7 @@ public struct Vault: Sendable {
         case conflict(CardID, String, String)
         case invalidFile(String, SetFileError)
         case changed(String)
+        case duplicateTitle
 
         public var errorDescription: String? {
             switch self {
@@ -136,6 +137,8 @@ public struct Vault: Sendable {
                 "Card ID \(card) appears in both \(first).json and \(second).json. Give each card a unique ID and reopen the vault."
             case let .invalidFile(name, reason):
                 "Cannot read \(name).json (\(reason)). Check the set file and try again."
+            case .duplicateTitle:
+                "A set with that title already exists. Choose the existing set or use another title."
             case let .changed(name):
                 "\(name).json changed outside Kept. Reopen the vault before editing this set."
             }
@@ -143,13 +146,13 @@ public struct Vault: Sendable {
     }
 
     /// Check the entire library before committing any generated IDs.
-    public func readSets() throws -> [Entry] {
+    public func readSets(persistAssignedIDs: Bool = true) throws -> [Entry] {
         try coordinated {
             var entries: [Entry] = []
             var pending: [Int] = []
             var owners: [CardID: String] = [:]
             try scanSets(owners: &owners) { name, decoded in
-                if decoded.assignedIDs { pending.append(entries.count) }
+                if persistAssignedIDs && decoded.assignedIDs { pending.append(entries.count) }
                 entries.append(Entry(id: name, set: decoded.set))
             }
             for index in pending {
@@ -161,7 +164,7 @@ public struct Vault: Sendable {
     }
 
     private func scanSets(owners: inout [CardID: String], excluding original: Entry? = nil,
-                          visit: (String, SetFile.Decoded) -> Void) throws {
+                          visit: (String, SetFile.Decoded) throws -> Void) throws {
         var found = false
         for name in try setNames() {
             let decoded: SetFile.Decoded
@@ -180,13 +183,13 @@ public struct Vault: Sendable {
                     throw LibraryError.conflict(card.id, first, name)
                 }
             }
-            visit(name, decoded)
+            try visit(name, decoded)
         }
         if let original, !found { throw LibraryError.changed(original.id) }
     }
 
     /// Recheck the disk copy before saving. A cloud sync may have replaced it during editing.
-    public func save(_ set: CardSet, replacing original: Entry?) throws -> Entry {
+    public func save(_ set: CardSet, replacing original: Entry?, requireUniqueTitle: Bool = false) throws -> Entry {
         try coordinated {
             try validateHeader()
             let name = original?.id ?? UUID().uuidString.lowercased()
@@ -194,7 +197,10 @@ public struct Vault: Sendable {
             let validated = try SetFile.decode(data).set
             var owners: [CardID: String] = [:]
             for card in validated.cards { owners[card.id] = name }
-            try scanSets(owners: &owners, excluding: original) { _, _ in }
+            let title = requireUniqueTitle ? Card.normalized(validated.title) : nil
+            try scanSets(owners: &owners, excluding: original) { _, decoded in
+                if let title, Card.normalized(decoded.set.title) == title { throw LibraryError.duplicateTitle }
+            }
             if !FileManager.default.fileExists(atPath: setsFolder.path(percentEncoded: false)) {
                 try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: false)
             }
