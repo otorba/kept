@@ -32,6 +32,25 @@ struct ToolsTests {
         }
     }
 
+    @Test func savesVariantsAndRequiresConsentForCrossSetRepeats() async throws {
+        try await testVault { vault, client in
+            let rich: Value = ["front": "delay", "back": "do later", "alternatives": ["put off"],
+                               "example": "Please delay it.", "examples": ["We delay the trip."]]
+            var args: [String: Value] = ["title":"Office", "kind":"vocabulary", "cards":.array([rich])]
+            let result = try await client.callTool(name: "create_set", arguments: args)
+            try #require(!result.isError)
+            let found = try await client.report("search_cards", ["query":"put off"])
+            let match = try #require(found["matches"]?.arrayValue?.first?.objectValue)
+            #expect(match["examples"] == ["We delay the trip."])
+            #expect(match["alternatives"] == ["put off"])
+            args["title"] = "Travel"
+            #expect(try await client.callTool(name: "create_set", arguments: args).isError)
+            #expect(try vault.setNames().count == 1)
+            args["allow_repeated_terms"] = true
+            #expect(try await !client.callTool(name: "create_set", arguments: args).isError)
+        }
+    }
+
     @Test func createsSearchesAndAppendsWithoutLosingProgress() async throws {
         try await testVault { vault, client in
             let input: [String: Value] = ["title":"English", "kind":"vocabulary", "cards":.array([word, word])]

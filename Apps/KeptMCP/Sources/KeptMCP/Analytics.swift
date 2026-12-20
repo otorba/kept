@@ -6,6 +6,8 @@ func cardDetails(_ card: Card, in entry: Vault.Entry) -> Arguments {
     var fields: Arguments = ["set_id": .string(entry.id), "title": .string(entry.set.title),
                              "card_id": .string(card.id.rawValue), "front": .string(card.front), "back": .string(card.back)]
     fields["example"] = card.example.map(Value.string)
+    if !card.alternatives.isEmpty { fields["alternatives"] = .array(card.alternatives.map(Value.string)) }
+    if !card.examples.isEmpty { fields["examples"] = .array(card.examples.map(Value.string)) }
     return fields
 }
 

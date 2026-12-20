@@ -1,6 +1,6 @@
 {
   "name": "kept",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Practice weak vocabulary, analyze learning progress and save flashcards in the Kept vault selected on this Mac.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",

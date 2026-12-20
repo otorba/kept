@@ -41,8 +41,8 @@ private func save(_ arguments: Arguments, in vault: Vault, existing: Vault.Entry
     }
     for card in cards {
         guard let fields = card.objectValue,
-              fields.keys.allSatisfy({ ["front", "back", "example"].contains($0) }) else {
-            throw KeptError("Supply only front, back and optionally example. Kept assigns card IDs.")
+              fields.keys.allSatisfy({ ["front", "back", "example", "examples", "alternatives"].contains($0) }) else {
+            throw KeptError("Supply front, back and optional example, examples or alternatives. Kept assigns card IDs.")
         }
     }
     let input: Value = [
@@ -67,7 +67,8 @@ private func save(_ arguments: Arguments, in vault: Vault, existing: Vault.Entry
     let added = cards.count - skipped.count
     let saved: Vault.Entry
     if let existing, added == 0 { saved = existing }
-    else { saved = try vault.save(draft, replacing: existing, requireUniqueTitle: existing == nil) }
+    else { saved = try vault.save(draft, replacing: existing, requireUniqueTitle: existing == nil,
+                                 allowRepeatedTerms: arguments["allow_repeated_terms"]?.boolValue == true) }
     var result = summary(saved)
     result["added"] = .int(added)
     result["skipped"] = .array(skipped)
@@ -75,11 +76,14 @@ private func save(_ arguments: Arguments, in vault: Vault, existing: Vault.Entry
 }
 
 func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
-    let server = Server(name: "kept", version: "0.2.0")
+    let server = Server(name: "kept", version: "0.3.0")
     let string: Value = ["type": "string", "minLength": 1]
+    let strings: Value = ["type": "array", "items": string]
+    let repeats: Value = ["type": "boolean", "default": false,
+                          "description": "Allow terms already in other vocabulary sets only on explicit request."]
     let cards: Value = ["type": "array", "minItems": 1, "items": [
         "type": "object", "additionalProperties": false,
-        "properties": ["front": string, "back": string, "example": string],
+        "properties": ["front": string, "back": string, "example": string, "alternatives": strings, "examples": strings],
         "required": ["front", "back"]
     ]]
 
@@ -115,7 +119,8 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
         let query = Card.normalized(input)
         var matches = [Value]()
         for entry in try vault.readSets(persistAssignedIDs: false) {
-            for card in entry.set.cards where Card.normalized(card.front).contains(query) || Card.normalized(card.back).contains(query) {
+            for card in entry.set.cards where Card.normalized(card.front).contains(query) || Card.normalized(card.back).contains(query)
+                || card.alternatives.contains(where: { Card.normalized($0).contains(query) }) {
                 if matches.count == 50 { return ["matches": .array(matches), "more": true] }
                 matches.append(.object(cardDetails(card, in: entry)))
             }
@@ -150,12 +155,13 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
                  ["days": days, "limit": limit]) { stats, _ in stats.diagnostics() }
 
     await register("create_set", "Create a new Kept set. Repeated titles are rejected. Duplicate fronts are skipped.",
-                   properties: ["title": string, "kind": ["type":"string","enum":["vocabulary","general"]], "cards": cards],
-                   readOnly: false) { vault, args in
+                   properties: ["title": string, "kind": ["type":"string","enum":["vocabulary","general"]], "cards": cards, "allow_repeated_terms": repeats],
+                   readOnly: false, optional: ["allow_repeated_terms"]) { vault, args in
         try save(args, in: vault, existing: nil)
     }
     await register("add_cards", "Append to a Kept set using its set_id from list_sets. Existing fronts are skipped.",
-                   properties: ["set_id": string, "cards": cards], readOnly: false) { vault, args in
+                   properties: ["set_id": string, "cards": cards, "allow_repeated_terms": repeats],
+                   readOnly: false, optional: ["allow_repeated_terms"]) { vault, args in
         guard let id = args["set_id"]?.stringValue,
               let original = try vault.readSets(persistAssignedIDs: false).first(where: { $0.id == id }) else {
             throw KeptError("Unknown set. Use list_sets to select a set by ID.")

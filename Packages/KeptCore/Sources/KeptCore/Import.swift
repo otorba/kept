@@ -6,8 +6,9 @@ public enum CardImport {
     Make a flashcard set about [TOPIC] with 12 cards.
     Answer with JSON only. Use this format:
     { "format": "flashcards/1", "title": "...", "kind": "vocabulary", "cards": [
-      { "front": "...", "back": "...", "example": "..." }
+      { "front": "...", "back": "...", "example": "...", "examples": [], "alternatives": [] }
     ] }
+    Use examples for additional sentences and alternatives for interchangeable answers only.
     """
 
     public enum Failure: LocalizedError {
