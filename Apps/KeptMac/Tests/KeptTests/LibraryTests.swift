@@ -558,6 +558,21 @@ import UserNotifications
         #expect(try library.vault.readProgress().first?.event.attempt?.outcome == .correct)
     }
 
+    @Test func staleGoalDraftCannotOverwriteSyncedGoalsAfterRefresh() async throws {
+        let mac = try await makeLibrary()
+        let phone = try await Library.load(mac.vault.root, creating: false, device: DeviceID("phone")!)
+        let original = mac.settings
+        var draft = original
+        draft.dailyReviewGoal = 10
+        var remote = phone.settings
+        remote.dailyReviewGoal = 25
+        try await phone.update(remote)
+        _ = try await mac.refresh()
+        #expect(mac.settings == remote)
+        await #expect(throws: Vault.SettingsError.changed) { try await mac.update(draft, replacing: original) }
+        #expect(try mac.vault.readSettings().dailyReviewGoal == 25)
+    }
+
     @Test func statisticsRefreshAfterRemoteStudyAndPreserveDailyLimits() async throws {
         let mac = try await makeLibrary()
         let card = Card(id: .random(), front: "put off", back: "delay")

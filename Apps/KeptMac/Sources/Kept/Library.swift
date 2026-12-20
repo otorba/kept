@@ -184,8 +184,8 @@ final class Library {
         try await update(next)
     }
 
-    func update(_ next: ReviewSettings) async throws {
-        let previous = settings
+    func update(_ next: ReviewSettings, replacing original: ReviewSettings? = nil) async throws {
+        let previous = original ?? settings
         guard next != previous else { return }
         let rebuilt = try await write { vault in
             let progress = next.target == previous.target ? nil :
