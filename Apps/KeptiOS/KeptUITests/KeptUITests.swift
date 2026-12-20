@@ -176,6 +176,93 @@ final class KeptUITests: XCTestCase {
         add(attachment)
     }
 
+    func testStatistics() {
+        for dark in [false, true] {
+            let now = Date.now
+            let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true, timeZone: .gmt)
+            let time = now.formatted(format)
+            let earlier = [45, 37, 34, 32, 25, 18, 17, 15, 11, 6, 5, 3, 2].enumerated().map { index, days in
+                let stamp = Calendar.current.date(byAdding: .day, value: -days, to: now)!.formatted(format)
+                let id = index < 5 ? "roll" : "ramp"
+                let grade = index.isMultiple(of: 3) ? 1 : 3
+                return "{\"at\":\"\(stamp)\",\"card\":\"\(id)\",\"type\":\"review\",\"grade\":\(grade)}"
+            }.joined(separator: "\n")
+            app.launchEnvironment["KEPT_UI_PROGRESS"] = """
+            \(earlier)
+            {"at":"\(time)","card":"ramp","type":"practice","attempt":{"mode":"learn","prompt":"choice","outcome":"correct"}}
+            {"at":"\(time)","card":"ramp","type":"review","grade":1,"attempt":{"mode":"write","prompt":"typing","outcome":"wrong"}}
+            """
+            launch(dark: dark, count: 2)
+            XCTAssertTrue(button("Statistics").waitForExistence(timeout: 3))
+            press(button("Statistics"))
+            XCTAssertTrue(app.staticTexts["Activity"].waitForExistence(timeout: 5))
+            capture("Statistics")
+            let detail = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", "1 review · 1 practice answer ·", "1 review · 1 practice answer ·")).firstMatch
+            XCTAssertTrue(detail.exists)
+            let today = app.buttons.matching(NSPredicate(format: "value == %@", "2 study actions")).firstMatch
+            press(app.buttons.matching(NSPredicate(format: "value == %@", "0 study actions")).firstMatch)
+            XCTAssertFalse(detail.exists)
+            press(today)
+            XCTAssertTrue(detail.exists)
+            #if os(iOS)
+            XCTAssertGreaterThanOrEqual(today.frame.height, 44)
+            press(app.buttons["12 weeks"])
+            #else
+            press(app.radioButtons["12 weeks"])
+            #endif
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@", "Last 12 weeks", "Last 12 weeks")).firstMatch.waitForExistence(timeout: 5))
+            capture("Trends")
+            press(button("Edit goals"))
+            press(button("Daily goal"))
+            press(button("Weekly goal"))
+            capture("Goals")
+            press(button("Save goals"))
+            XCTAssertTrue(app.staticTexts["1 of 10 reviews"].waitForExistence(timeout: 4))
+            press(button("Word history"))
+            press(button("ramp up"))
+            XCTAssertTrue(button("Practice this word").waitForExistence(timeout: 3))
+            capture("Word history")
+            press(button("Practice this word"))
+            let field = app.textFields.firstMatch
+            press(field)
+            field.typeText("ramp up")
+            press(button("Check"))
+            press(button("Continue"))
+            XCTAssertTrue(app.staticTexts["Activity"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.staticTexts["1 of 10 reviews"].exists)
+            app.terminate()
+        }
+    }
+
+    func testStatisticsEmptyAndForgottenWords() {
+        launch(dark: false, count: 2)
+        press(button("Statistics"))
+        XCTAssertTrue(app.staticTexts.matching(identifier: "0 active days").firstMatch.waitForExistence(timeout: 5))
+        capture("No data")
+        press(button("Word history"))
+        press(button("roll out"))
+        XCTAssertTrue(app.staticTexts["No attempts recorded yet."].waitForExistence(timeout: 3))
+        app.terminate()
+
+        let stamp = Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true, timeZone: .gmt))
+        app.launchEnvironment["KEPT_UI_PROGRESS"] = """
+        {"at":"\(stamp)","card":"ramp","type":"review","grade":1,"attempt":{"mode":"write","prompt":"typing","outcome":"wrong"}}
+        """
+        launch(dark: true, count: 2)
+        press(button("Statistics"))
+        XCTAssertTrue(app.staticTexts["Activity"].waitForExistence(timeout: 5))
+        #if os(iOS)
+        app.swipeUp()
+        app.swipeUp()
+        #else
+        app.staticTexts["Activity"].scroll(byDeltaX: 0, deltaY: -1200)
+        #endif
+        capture("Statistics practice")
+        press(button("ramp up"))
+        XCTAssertTrue(button("Practice this word").waitForExistence(timeout: 3))
+        app.terminate()
+    }
+
     func testVocabularyTools() {
         for dark in [false, true] {
             app.launchEnvironment["KEPT_UI_PROGRESS"] = """

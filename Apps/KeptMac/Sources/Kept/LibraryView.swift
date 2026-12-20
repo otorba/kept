@@ -5,7 +5,7 @@ import SwiftUI
 struct LibraryView: View {
     let library: Library
     let close: () -> Void
-    private enum Page { case library, review, importing, vault }
+    private enum Page { case library, review, statistics, importing, vault }
     @State private var page = Page.library
     @State private var selection: Vault.Entry?
     @State private var editing = false
@@ -43,7 +43,7 @@ struct LibraryView: View {
                 session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed))
             }
         case nil:
-            let browsing = !editing && !editingReview && (page == .library || page == .review)
+            let browsing = !editing && !editingReview && (page == .library || page == .review || page == .statistics)
             TimelineView(.periodic(from: .now, by: 60)) { context in
                 browser(library.reviewPlan(at: context.date))
             }
@@ -108,9 +108,10 @@ struct LibraryView: View {
                 HStack {
                     sidebarButton("Library", entry: nil)
                     sidebarButton("Review", entry: nil, page: .review)
+                    sidebarButton("Statistics", entry: nil, page: .statistics)
                     sidebarButton("Settings", entry: nil, page: .vault)
                 }
-                .padding(5).frame(maxWidth: 306).panel(radius: 34)
+                .padding(5).frame(maxWidth: 390).panel(radius: 34)
                 .shadow(color: .black.opacity(0.08), radius: 12, y: 4).padding(.horizontal, 12)
             }
         }
@@ -140,6 +141,11 @@ struct LibraryView: View {
                 page = compact && entry == nil ? .vault : .library
                 selection = entry
                 if sort, let entry { session = .sort(SortSession(library: library, entry: entry)) }
+            }
+        } else if page == .statistics {
+            StatisticsView(library: library, today: plan.days[0]) { card, entry in
+                session = .practice(Practice(library: library, cards: [card], title: entry.set.title,
+                                             vocabulary: true, mode: .focus))
             }
         } else if page == .review {
             ReviewView(library: library, plan: plan, settings: { editingReview = true }, start: startReview)
@@ -196,6 +202,7 @@ struct LibraryView: View {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     sidebarButton("Review", entry: nil, page: .review, count: plan.cards.count)
                     sidebarButton("Library", entry: nil)
+                    sidebarButton("Statistics", entry: nil, page: .statistics)
                     ForEach(SetKind.allCases, id: \.self) { kind in
                         if let entries = groups[kind] {
                             Text(kind.rawValue.capitalized).font(.system(size: 11, weight: .semibold))
@@ -222,6 +229,7 @@ struct LibraryView: View {
         case .vault: compact ? "gearshape" : "folder"
         case .importing: "square.and.arrow.down"
         case .review: "clock"
+        case .statistics: "chart.bar.xaxis"
         default: "square.3.layers.3d"
         }
         let selected = destination == page && entry?.id == selection?.id

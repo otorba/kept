@@ -193,6 +193,29 @@ Use the speaker button to hear the full term with the system US English voice.
 up to ten active words and may ask you to distinguish two words before typing.
 Both exercises save practice history and leave Review dates unchanged.
 
+## Statistics
+
+Open **Statistics** in the Mac sidebar or iPhone tab bar. Select four or twelve weeks.
+Kept reads the merged progress logs locally. Study days start at 4 am local time.
+
+- Select a day in **Activity** to see its reviews, practice answers, matches and sorts.
+- **Vocabulary growth** counts distinct active terms from their first grade, including
+  earlier study as the starting balance. A first grade records exposure. Mastery is tracked separately.
+- **Retention** compares the chosen period with the preceding period of equal length.
+  Each card contributes its first grade on each day after its first graded day.
+  Hard, Good and Easy count as remembered. An empty sample shows no rate.
+- **Recognition and recall** compares choices and true/false answers with typed answers
+  and fill-in-the-blank questions. It excludes retries, hints, dictation and self-grading.
+  Accepted typos and manual overrides do not count as exact answers.
+- **Frequently forgotten words** ranks active vocabulary by misses, then Hard grades.
+  Open a word here or in **Word history** for its attempts and levels. **Practice this word**
+  starts an unscheduled Focus session. Set-aside words remain available for history only.
+
+**Edit goals** sets independent targets for grades per day and active days per week.
+Weeks start Monday at 4 am. Goals are optional, sync with the vault and leave Review limits unchanged.
+If another device changes the settings while you edit goals, Kept blocks the stale save.
+Cancel and reopen the editor after the vault refreshes.
+
 ## Daily Review
 
 Turn on **Include in Review** for a set or choose sets in **Review settings**.
