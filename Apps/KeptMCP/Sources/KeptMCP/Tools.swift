@@ -188,6 +188,11 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
         }
         return ["matches": .array(matches), "more": false]
     }
+    await register("find_similar_cards", "Check vocabulary for possible duplicates by saved answers, meaning and local English similarity. Verify the sense before saving.",
+                   properties: ["front": string, "back": string, "related_terms": strings],
+                   readOnly: true, optional: ["back", "related_terms"]) { vault, args in
+        try similarCards(args, in: vault)
+    }
     let days: Value = ["type": "integer", "minimum": 1, "maximum": 365, "default": 30]
     let limit: Value = ["type": "integer", "minimum": 1, "maximum": 50, "default": 10]
     func report(_ name: String, _ description: String, _ fields: Arguments = [:],

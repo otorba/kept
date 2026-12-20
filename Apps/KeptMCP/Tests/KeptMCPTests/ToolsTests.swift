@@ -1,6 +1,7 @@
 import Foundation
 import KeptCore
 import MCP
+import NaturalLanguage
 import Testing
 @testable import KeptMCP
 
@@ -26,7 +27,7 @@ struct ToolsTests {
             let tools = try await client.listTools().tools
             let reads: Set<String> = ["list_sets", "search_cards", "get_learning_summary", "get_weak_words",
                 "get_mastered_words", "get_card_history", "get_review_forecast", "get_study_activity",
-                "get_retention_stats", "get_practice_diagnostics"]
+                "get_retention_stats", "get_practice_diagnostics", "find_similar_cards"]
             #expect(Set(tools.map(\.name)) == reads.union(["create_set", "add_cards", "update_card", "set_review_membership"]))
             #expect(Set(tools.filter { $0.annotations.readOnlyHint == true }.map(\.name)) == reads)
         }
@@ -86,6 +87,36 @@ struct ToolsTests {
             }
             #expect(try vault.readSet(named: entry.id) == saved)
             #expect(try Data(contentsOf: vault.ownLog) == log)
+        }
+    }
+
+    @Test func similarityFindsSavedMeaningsAndVariantsWithoutWriting() async throws {
+        try await testVault { vault, client in
+            let words = [
+                Card(id: .random(), front: "delay", back: "to postpone", alternatives: ["put off"]),
+                Card(id: .random(), front: "car", back: "motor vehicle")
+            ]
+            let entry = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: words), replacing: nil)
+            _ = try vault.save(CardSet(title: "Trivia", kind: .general, cards: [
+                Card(id: .random(), front: "put off", back: "other")
+            ]), replacing: nil)
+            let file = vault.setFile(named: entry.id)
+            let original = try Data(contentsOf: file)
+            let response = try await client.callTool(name: "find_similar_cards", arguments: ["front":" PUT  OFF "])
+            #expect(!response.isError)
+            let match = try #require(response.structuredContent?.objectValue?["matches"]?.arrayValue?.first?.objectValue)
+            #expect(match["front"] == "delay" && match["reason"] == "accepted_answer")
+            let meaning = try await client.report("find_similar_cards", ["front":"defer", "back":"to postpone"])
+            #expect(meaning["matches"]?.arrayValue?.first?.objectValue?["reason"] == "same_definition")
+            let aliases = try await client.report("find_similar_cards", ["front":"voiture", "related_terms":["car"]])
+            #expect(aliases["matches"]?.arrayValue?.first?.objectValue?["reason"] == "related_term")
+            if NLEmbedding.sentenceEmbedding(for: .english) != nil {
+                let semantic = try await client.report("find_similar_cards", ["front":"automobile"])
+                let nearest = try #require(semantic["matches"]?.arrayValue?.first?.objectValue)
+                #expect(nearest["front"] == "car" && nearest["reason"] == "similar_term")
+            }
+            #expect(try await client.callTool(name: "find_similar_cards", arguments: ["front":" "]).isError)
+            #expect(try Data(contentsOf: file) == original)
         }
     }
 
