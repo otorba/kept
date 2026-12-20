@@ -13,7 +13,8 @@ public enum ProgressEvent: Hashable, Sendable {
         case new, familiar
     }
 
-    case card(at: Date, id: CardID, kind: Kind)
+    case card(at: Date, id: CardID, kind: Kind, attempt: StudyAttempt? = nil)
+    case practice(at: Date, id: CardID, attempt: StudyAttempt)
     case match(at: Date, set: String, ms: Int)
 
     public init(at: Date, card: CardID, kind: Kind) {
@@ -22,16 +23,27 @@ public enum ProgressEvent: Hashable, Sendable {
 
     public var at: Date {
         switch self {
-        case .card(let at, _, _), .match(let at, _, _): at
+        case .card(let at, _, _, _), .practice(let at, _, _), .match(let at, _, _): at
         }
     }
 
     public var card: CardID? {
-        if case .card(_, let id, _) = self { id } else { nil }
+        switch self {
+        case .card(_, let id, _, _), .practice(_, let id, _): id
+        case .match: nil
+        }
+    }
+
+    public var attempt: StudyAttempt? {
+        switch self {
+        case .card(_, _, _, let attempt): attempt
+        case .practice(_, _, let attempt): attempt
+        case .match: nil
+        }
     }
 
     public var kind: Kind? {
-        if case .card(_, _, let kind) = self { kind } else { nil }
+        if case .card(_, _, let kind, _) = self { kind } else { nil }
     }
 }
 
@@ -51,8 +63,12 @@ public enum ProgressLog {
                   let at = raw.at.flatMap(Timestamp.parse) else { continue }
             if raw.type == "match", let name = raw.set, !name.isEmpty, let ms = raw.ms, ms >= 0 {
                 events.append(.match(at: at, set: name, ms: ms))
-            } else if let card = raw.card.flatMap(CardID.init), let kind = raw.kind {
-                events.append(ProgressEvent(at: at, card: card, kind: kind))
+            } else if let card = raw.card.flatMap(CardID.init) {
+                if let kind = raw.kind {
+                    events.append(.card(at: at, id: card, kind: kind, attempt: raw.attempt?.value))
+                } else if raw.type == "practice", let attempt = raw.attempt?.value {
+                    events.append(.practice(at: at, id: card, attempt: attempt))
+                }
             }
         }
         return events
@@ -61,19 +77,31 @@ public enum ProgressLog {
     /// One complete line, ending with `\n`.
     public static func line(for event: ProgressEvent) -> Data {
         let time = Timestamp.format(event.at)
+        let fields: String
+        let id: CardID
         switch event {
         case let .match(_, name, ms):
             let quoted = String(decoding: try! JSONEncoder().encode(name), as: UTF8.self)
             return Data("{\"at\":\"\(time)\",\"set\":\(quoted),\"type\":\"match\",\"ms\":\(ms)}\n".utf8)
-        case let .card(_, id, kind):
-            let fields = switch kind {
+        case let .practice(_, card, _):
+            id = card
+            fields = #""type":"practice""#
+        case let .card(_, card, kind, _):
+            id = card
+            fields = switch kind {
             case .restore: #""type":"restore""#
             case .aside: #""type":"aside""#
             case .review(let grade): #""type":"review","grade":\#(grade.rawValue)"#
             case .sort(let result): #""type":"sort","result":"\#(result.rawValue)""#
             }
-            return Data("{\"at\":\"\(time)\",\"card\":\"\(id)\",\(fields)}\n".utf8)
         }
+        var line = Data("{\"at\":\"\(time)\",\"card\":\"\(id)\",\(fields)".utf8)
+        if let attempt = event.attempt {
+            line.append(contentsOf: #","attempt":"#.utf8)
+            line.append(try! JSONEncoder().encode(attempt))
+        }
+        line.append(contentsOf: "}\n".utf8)
+        return line
     }
 
     /// All devices' events in one order that every device computes alike:
@@ -103,6 +131,13 @@ private struct RawEvent: Decodable {
     var result: String?
     var set: String?
     var ms: Int?
+    var attempt: OptionalAttempt?
+
+    // Future diagnostics must never prevent an older client from replaying a grade.
+    struct OptionalAttempt: Decodable {
+        let value: StudyAttempt?
+        init(from decoder: Decoder) { value = try? StudyAttempt(from: decoder) }
+    }
 
     var kind: ProgressEvent.Kind? {
         switch type {

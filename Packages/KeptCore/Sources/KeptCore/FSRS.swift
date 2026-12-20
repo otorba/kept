@@ -68,7 +68,7 @@ public struct FSRS: Sendable {
     }
 
     public func apply(_ event: ProgressEvent, to schedules: inout [CardID: CardSchedule]) {
-        guard case let .card(at, id, kind) = event else { return }
+        guard case let .card(at, id, kind, _) = event else { return }
         switch kind {
         case .review(let grade):
             schedules[id] = schedule(for: id, from: schedules[id], grade: grade, at: at)

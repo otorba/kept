@@ -7,6 +7,26 @@ func card(_ id: String) -> CardID { CardID(id)! }
 func device(_ id: String) -> DeviceID { DeviceID(id)! }
 
 @Suite struct ProgressLogTests {
+    @Test func diagnosticsSurviveReplayWithoutChangingGrades() throws {
+        let data = Data("""
+        {"at":"2026-12-05T09:14:03.120Z","card":"a","type":"practice","attempt":{"mode":"learn","prompt":"choice","outcome":"wrong","ms":1542,"confusedWith":"b"}}
+        {"at":"2026-12-05T09:14:04.120Z","card":"b","type":"review","grade":1,"attempt":{"mode":"write","prompt":"typing","outcome":"typo"}}
+        {"at":"2026-12-05T09:14:05.120Z","card":"c","type":"review","grade":4,"attempt":false}
+        {"at":"2026-12-05T09:14:05.120Z","card":"d","type":"practice"}
+        """.utf8)
+        let events = ProgressLog.parse(data)
+        #expect(events.count == 3)
+        #expect(events.compactMap(\.kind) == [.review(.again), .review(.easy)])
+        let encoded = events.reduce(into: Data()) { $0.append(ProgressLog.line(for: $1)) }
+        #expect(String(decoding: encoded, as: UTF8.self).contains("confusedWith"))
+        #expect(String(decoding: encoded, as: UTF8.self).contains("typo"))
+        #expect(ProgressLog.parse(encoded) == events)
+        let progress = StudyProgress(events: ProgressLog.merge([device("mac"): events]), scheduler: ReviewSettings().scheduler)
+        #expect(progress.schedules.count == 2)
+        #expect(progress.schedules[card("a")] == nil)
+        #expect(progress.placements.isEmpty)
+    }
+
     @Test func lineRoundTrips() {
         let event = ProgressEvent(at: date("2026-12-05T09:14:03.120Z"), card: card("k7Q2mX9aP4"), kind: .aside)
         let line = ProgressLog.line(for: event)

@@ -16,7 +16,7 @@ public struct SetAside: Sendable {
     }
 
     public mutating func apply(_ event: ProgressEvent) {
-        guard case let .card(_, id, kind) = event else { return }
+        guard case let .card(_, id, kind, _) = event else { return }
         switch kind {
         case .aside:
             if let previous = marks[id] {

@@ -109,11 +109,30 @@ Event types defined so far:
 | `sort` | initial placement with `result` equal to `new` or `familiar` |
 | `aside` | the user set the card aside |
 | `restore` | the user brought a set-aside card back with its previous schedule |
+| `practice` | diagnostics only. Requires an `attempt`. Never changes scheduling, placement, limits or set-aside state. |
 | `review` | the user answered the card; `grade` is 1 Again, 2 Hard, 3 Good, 4 Easy |
 
 ```
 {"at":"2026-12-05T09:14:03.120Z","card":"k7Q2mX9aP4","type":"review","grade":3}
 ```
+
+Reviews and automatic return checks may carry an optional `attempt`. Ungraded
+recognition, retries, submitted Test questions and completed Match pairs use separate
+`practice` lines. Older readers ignore the new fields and event type. A malformed
+attempt never invalidates an otherwise valid grade. Example
+
+```json
+{"at":"2026-12-05T09:14:03.120Z","card":"abc","type":"practice","attempt":{"mode":"learn","prompt":"choice","outcome":"wrong","ms":1542,"confusedWith":"def"}}
+```
+
+- `mode` is flashcards, learn, write, review, test or match.
+- `prompt` is selfGrade, choice, trueFalse, typing, cloze or pair.
+- `outcome` is correct, wrong, blank, typo, acceptedTypo or overridden.
+- Optional `ms` measures elapsed time to first reveal or submission for individual prompts.
+  Test allows answering in any order and Match keeps round timing on the match line.
+- Optional `confusedWith` identifies another card by ID. Optional `retry` and `hint`
+  flag repeated attempts and initial-letter assistance. No typed response text is stored.
+  These fields travel with the progress log through sync and backup.
 
 A `review` line without a `grade` from 1 to 4 is skipped. How reviews become a schedule is in
 `scheduler.md`. A Match round has a nonnegative integer time. Its best time is the minimum across devices.

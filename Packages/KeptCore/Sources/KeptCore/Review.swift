@@ -91,7 +91,8 @@ public struct StudyProgress: Sendable {
         switch event {
         case let .match(_, name, ms):
             bestTimes[name] = min(bestTimes[name] ?? .max, ms)
-        case let .card(at, id, kind):
+        case .practice: return
+        case let .card(at, id, kind, _):
             switch kind {
             case .review:
                 if schedules[id] == nil { introduced[id] = at }
