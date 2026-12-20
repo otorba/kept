@@ -22,7 +22,7 @@ struct SetStats {
 @MainActor @Observable
 final class Library {
     let vault: Vault
-    @ObservationIgnored private var revision = 0
+    private(set) var revision = 0
     @ObservationIgnored private var writes = 0
     @ObservationIgnored private var backupDay: Date?
     @ObservationIgnored private var reminderDay: Date?
@@ -196,6 +196,13 @@ final class Library {
         if let rebuilt { progress = rebuilt }
         if settings.reminder && !next.reminder { reminders?.cancel() }
         settings = next
+    }
+
+    func statistics(days: Int, now: Date = .now) async throws -> StudyReport {
+        let vault = vault, entries = entries, settings = settings
+        return try await Task.detached {
+            try StudyReport(entries: entries, settings: settings, log: vault.readProgress(), now: now, days: days)
+        }.value
     }
 
     func reviewPlan(at now: Date = .now) -> ReviewPlan {

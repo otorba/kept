@@ -558,6 +558,33 @@ import UserNotifications
         #expect(try library.vault.readProgress().first?.event.attempt?.outcome == .correct)
     }
 
+    @Test func statisticsRefreshAfterRemoteStudyAndPreserveDailyLimits() async throws {
+        let mac = try await makeLibrary()
+        let card = Card(id: .random(), front: "put off", back: "delay")
+        let entry = try await mac.save(CardSet(title: "Words", kind: .vocabulary, cards: [card]), replacing: nil)
+        try await mac.configure(entry, include: true)
+        let phone = try await Library.load(mac.vault.root, creating: false, device: DeviceID("phone")!)
+        let plan = mac.reviewPlan()
+        var goals = mac.settings
+        goals.dailyReviewGoal = 1
+        goals.weeklyDayGoal = 5
+        try await mac.update(goals)
+        #expect(mac.reviewPlan().cards == plan.cards)
+        _ = try await phone.refresh()
+        #expect(phone.settings.dailyReviewGoal == 1 && phone.settings.weeklyDayGoal == 5)
+        let now = Date.now
+        try await phone.record(.init(at: now, card: card.id, kind: .review(.again)))
+        try await mac.record(.practice(at: now, id: card.id, attempt: .init(mode: .test, prompt: .choice, outcome: .correct)))
+        _ = try await mac.refresh()
+        let report = try await mac.statistics(days: 28, now: now + 1)
+        #expect(report.daily.last?.reviews == 1)
+        #expect(report.daily.last?.practice == 1)
+        #expect(report.words(mastered: false) == [card.id])
+        #expect(report.history(for: card.id).count == 2)
+        #expect(report.recognition.rate == 1)
+        #expect(report.progress.schedules[card.id]?.level == mac.schedules[card.id]?.level)
+    }
+
     @Test func explicitFocusSelectionPracticesAWordWithoutAnOutstandingMiss() async throws {
         let library = try await makeLibrary()
         let card = Card(id: .random(), front: "change", back: "alter")
