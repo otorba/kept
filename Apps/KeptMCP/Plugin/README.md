@@ -1,6 +1,6 @@
 # Kept for ChatGPT on Mac
 
-Use a private desktop plugin to find cards, create sets and add words to an existing Kept vault.
+Use a private desktop plugin to practice vocabulary, analyze progress, create sets and add words to an existing Kept vault.
 The Swift helper runs locally over standard input and output. It does not open a network port.
 The helper sends tool results to the calling chat. A search can return card text, and a set
 listing includes titles and counts. Use a vault whose contents you are comfortable sharing
@@ -27,7 +27,40 @@ separately from Kept. It stays connected to that folder when you switch vaults i
 the app. Use the same command to change it. Running `demo` selects a new test vault.
 The plugin reads its current selection on each call.
 
-## What changes
+## Study with Kept
+
+Try “Use my Kept words in a short story and quiz me without highlighting them,”
+“Which words do I recognize but struggle to type?” or “Compare my last two weeks
+and plan tomorrow’s practice.” Tutoring stays in the chat. Ask explicitly to save cards.
+
+Reports are computed locally from the selected vault when requested. Chat receives
+the requested results, including word text for word lists, confusion pairs, searches
+and individual histories. No full progress log or device IDs are returned. The plugin
+cannot grade cards. Both desktop and iPhone study sessions contribute once their
+logs reach this vault.
+
+- `get_learning_summary` counts active cards by level and distinct normalized vocabulary fronts.
+- `get_weak_words` ranks active vocabulary by recent misses, then Hard grades. Misses include
+  Again and incorrect first attempts on tests. `get_mastered_words` uses Kept’s FSRS level.
+- `get_card_history` takes one `card_id` from search and returns recent events with the level after each.
+- `get_study_activity` reports daily totals, active days and the streak through today in the selected window.
+- `get_retention_stats` compares consecutive windows. Each card contributes at most one grade
+  per study day after its first graded day. Hard counts as remembered. This is observed
+  graded recall, which can include self-assessment. Missing samples return a null rate.
+- `get_review_forecast` uses the in-app seven-day Review plan. Day one reflects limits and
+  available cards now. Later counts include already scheduled reviews before limits.
+- `get_practice_diagnostics` compares recognition and production, strict correctness, response
+  times, spelling and possible mix-ups. Retries and hints are counted separately.
+  Timing includes pauses. Test and Match have no individual response times. Older
+  grades still count for retention but cannot supply missing diagnostics.
+
+Study days start at 4 a.m. on the Mac. Time-based reports accept `days` from 1 to 365
+(default 30), except the fixed forecast. Word lists, histories and diagnostics accept
+`limit` from 1 to 50 (default 10). Set-aside cards stay out of recommendations.
+Kept saves answer categories and related card IDs in synced logs and backups.
+Raw typed responses stay in the study session.
+
+## Set tools
 
 - `list_sets` returns the vault name and each set's title, type, ID and card count.
 - `search_cards` returns up to 50 cards containing the query on either side.
