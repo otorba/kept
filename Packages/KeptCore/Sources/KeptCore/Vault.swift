@@ -130,6 +130,7 @@ public struct Vault: Sendable {
         case invalidFile(String, SetFileError)
         case changed(String)
         case duplicateTitle
+        case duplicateTerm(String, String)
 
         public var errorDescription: String? {
             switch self {
@@ -137,6 +138,8 @@ public struct Vault: Sendable {
                 "Card ID \(card) appears in both \(first).json and \(second).json. Give each card a unique ID and reopen the vault."
             case let .invalidFile(name, reason):
                 "Cannot read \(name).json (\(reason)). Check the set file and try again."
+            case let .duplicateTerm(term, title):
+                "“\(term)” is already in “\(title)”. Save it again if you want to study a separate meaning."
             case .duplicateTitle:
                 "A set with that title already exists. Choose the existing set or use another title."
             case let .changed(name):
@@ -189,18 +192,39 @@ public struct Vault: Sendable {
     }
 
     /// Recheck the disk copy before saving. A cloud sync may have replaced it during editing.
-    public func save(_ set: CardSet, replacing original: Entry?, requireUniqueTitle: Bool = false) throws -> Entry {
+    public func save(_ set: CardSet, replacing original: Entry?, requireUniqueTitle: Bool = false,
+                     allowRepeatedTerms: Bool = false) throws -> Entry {
         try coordinated {
             try validateHeader()
             let name = original?.id ?? UUID().uuidString.lowercased()
             let data = SetFile.encode(set)
             let validated = try SetFile.decode(data).set
             var owners: [CardID: String] = [:]
-            for card in validated.cards { owners[card.id] = name }
+            let checkTerms = !allowRepeatedTerms && validated.kind == .vocabulary
+            let unchanged = checkTerms && original?.set.kind == .vocabulary
+                ? Dictionary(uniqueKeysWithValues: original!.set.cards.map { ($0.id, Card.normalized($0.front)) }) : [:]
+            var added: [String: String] = [:]
+            for card in validated.cards {
+                owners[card.id] = name
+                if checkTerms {
+                    let key = Card.normalized(card.front)
+                    if unchanged[card.id] != key { added[key] = card.front }
+                }
+            }
             let title = requireUniqueTitle ? Card.normalized(validated.title) : nil
+            var duplicate: LibraryError?
             try scanSets(owners: &owners, excluding: original) { _, decoded in
+                if !added.isEmpty, duplicate == nil, decoded.set.kind == .vocabulary {
+                    for other in decoded.set.cards {
+                        if let term = added[Card.normalized(other.front)] {
+                            duplicate = .duplicateTerm(term, decoded.set.title)
+                            break
+                        }
+                    }
+                }
                 if let title, Card.normalized(decoded.set.title) == title { throw LibraryError.duplicateTitle }
             }
+            if let duplicate { throw duplicate }
             if !FileManager.default.fileExists(atPath: setsFolder.path(percentEncoded: false)) {
                 try FileManager.default.createDirectory(at: setsFolder, withIntermediateDirectories: false)
             }

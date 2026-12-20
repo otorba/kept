@@ -112,6 +112,19 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(try Data(contentsOf: file) == data)
     }
 
+    @Test func repeatedVocabularyAcrossSetsRequiresConfirmation() throws {
+        let vault = try makeVault()
+        let first = CardSet(title: "Work", kind: .vocabulary, cards: try CardImport.delimited("put off,delay"))
+        let second = CardSet(title: "Travel", kind: .vocabulary, cards: try CardImport.delimited("PUT    OFF,discourage"))
+        _ = try vault.save(first, replacing: nil)
+        #expect(throws: Vault.LibraryError.self) { try vault.save(second, replacing: nil) }
+        #expect(try vault.setNames().count == 1)
+        let saved = try vault.save(second, replacing: nil, allowRepeatedTerms: true)
+        var edited = saved.set
+        edited.cards[0].back = "to discourage"
+        #expect(try vault.save(edited, replacing: saved).set == edited)
+    }
+
     @Test func repeatedCreationDoesNotDuplicateTheSet() throws {
         let vault = try makeVault()
         let first = CardSet(title: "My words", kind: .vocabulary, cards: [])

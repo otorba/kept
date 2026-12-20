@@ -12,11 +12,18 @@ public struct Card: Identifiable, Hashable, Sendable {
     /// `nil` when the file has no example or an empty one.
     public var example: String?
 
-    public init(id: CardID, front: String, back: String, example: String? = nil) {
+    public var alternatives: [String]
+    public var examples: [String]
+    public var allExamples: [String] { (example.map { [$0] } ?? []) + examples }
+
+    public init(id: CardID, front: String, back: String, example: String? = nil,
+                alternatives: [String] = [], examples: [String] = []) {
         self.id = id
         self.front = front
         self.back = back
         self.example = example
+        self.alternatives = alternatives
+        self.examples = examples
     }
 }
 
@@ -90,6 +97,14 @@ public enum SetFile {
             ids.append(id)
         }
 
+        func additions(_ values: [String]?, excluding first: String?) -> [String] {
+            var seen = Set([Card.normalized(first ?? "")])
+            return (values ?? []).compactMap { value in
+                let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                return !trimmed.isEmpty && seen.insert(Card.normalized(trimmed)).inserted ? trimmed : nil
+            }
+        }
+
         var assignedIDs = false
         var cards: [Card] = []
         cards.reserveCapacity(rawCards.count)
@@ -104,8 +119,11 @@ public enum SetFile {
                 assignedIDs = true
             }
             // front and back were checked non-nil above.
-            let example = rawCard.example.flatMap { $0.isEmpty ? nil : $0 }
-            cards.append(Card(id: id, front: rawCard.front!, back: rawCard.back!, example: example))
+            let example = rawCard.example.flatMap { $0.isBlank ? nil : $0 }
+            let extra = additions(rawCard.examples, excluding: example)
+            cards.append(Card(id: id, front: rawCard.front!, back: rawCard.back!, example: example ?? extra.first,
+                              alternatives: additions(rawCard.alternatives, excluding: rawCard.front),
+                              examples: example == nil ? Array(extra.dropFirst()) : extra))
         }
         return Decoded(set: CardSet(title: title, kind: kind, cards: cards), assignedIDs: assignedIDs)
     }
@@ -129,6 +147,12 @@ public enum SetFile {
             for (index, card) in set.cards.enumerated() {
                 text += "    { \"id\": \(quoted(card.id.rawValue)), \"front\": \(quoted(card.front)), \"back\": \(quoted(card.back))"
                 if let example = card.example { text += ", \"example\": \(quoted(example))" }
+                if !card.alternatives.isEmpty {
+                    text += ", \"alternatives\": [\(card.alternatives.map(quoted).joined(separator: ", "))]"
+                }
+                if !card.examples.isEmpty {
+                    text += ", \"examples\": [\(card.examples.map(quoted).joined(separator: ", "))]"
+                }
                 text += index == set.cards.count - 1 ? " }\n" : " },\n"
             }
             text += "  ]\n"
@@ -150,6 +174,8 @@ private struct RawCard: Decodable {
     var front: String?
     var back: String?
     var example: String?
+    var alternatives: [String]?
+    var examples: [String]?
 }
 
 extension String {

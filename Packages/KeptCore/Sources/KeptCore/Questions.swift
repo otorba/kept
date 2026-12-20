@@ -2,14 +2,20 @@ import Foundation
 
 extension Card {
     /// Parentheses in a vocabulary term mark an optional part, as in "push back (on)".
-    private var shortTerm: String {
-        front.replacing(/\([^()]*\)/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    var termForms: [String] {
+        var forms: [String] = []
+        for term in [front] + alternatives {
+            if term.contains("(") {
+                let full = term.replacing(/[()]/, with: "")
+                let short = term.replacing(/\([^()]*\)/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !full.isEmpty { forms.append(full) }
+                if !short.isEmpty { forms.append(short) }
+            } else if !term.isEmpty { forms.append(term) }
+        }
+        return forms
     }
 
-    private var termForms: [String] {
-        guard front.contains("(") else { return [front] }
-        return [front.replacing(/[()]/, with: ""), shortTerm].filter { !$0.isEmpty }
-    }
+    var answerKeys: Set<String> { Set(termForms.map(Self.normalized)) }
 
     public static func normalized(_ text: String) -> String {
         text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
@@ -44,14 +50,17 @@ extension Card {
 
     /// Reuse the spelling variants accepted by typing, including optional parts.
     public var missingTerm: String? {
-        guard let example else { return nil }
+        guard example != nil || !examples.isEmpty else { return nil }
         var forms = termForms
         if front.contains("(") { forms.insert(front, at: 0) }
-        let alternatives = forms.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
+        guard !forms.isEmpty else { return nil }
+        let alternatives = forms.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
         let pattern = #"(?i)(?<![\p{L}\p{M}\p{N}])(?:\#(alternatives))(?![\p{L}\p{M}\p{N}])"#
-        let cue = example.replacingOccurrences(of: pattern, with: "______", options: .regularExpression)
-        guard cue != example, cue.contains(where: { $0.isLetter || $0.isNumber }) else { return nil }
-        return cue
+        for sentence in allExamples {
+            let cue = sentence.replacingOccurrences(of: pattern, with: "______", options: .regularExpression)
+            if cue != sentence && cue.contains(where: { $0.isLetter || $0.isNumber }) { return cue }
+        }
+        return nil
     }
 }
 
@@ -66,13 +75,14 @@ public struct QuestionBank: Sendable {
         var backs: Set<String> = []
         var pairs: [Card] = []
         for card in cards.shuffled() {
-            let key = Card.normalized(card.front)
-            // An ambiguous term is never evidence of confusing two specific cards.
-            answers.updateValue(answers[key] == nil ? card.id : nil, forKey: key)
-            let front = card.front.lowercased()
-            let back = card.back.lowercased()
-            guard !fronts.contains(front), !backs.contains(back) else { continue }
-            fronts.insert(front)
+            let keys = card.answerKeys
+            for key in keys {
+                // A shared answer cannot identify a specific confusion.
+                answers.updateValue(answers[key] == nil ? card.id : nil, forKey: key)
+            }
+            let back = Card.normalized(card.back)
+            guard fronts.isDisjoint(with: keys), !backs.contains(back) else { continue }
+            fronts.formUnion(keys)
             backs.insert(back)
             indices[card.id] = pairs.count
             pairs.append(card)
@@ -112,11 +122,12 @@ public struct QuestionBank: Sendable {
         guard !pairs.isEmpty else { return [] }
         let start = Int.random(in: pairs.indices)
         var choices: [Card] = []
-        // At most one candidate shares the term and one shares the definition.
-        for offset in 0..<min(5, pairs.count) {
+        let keys = card.answerKeys
+        let definition = Card.normalized(card.back)
+        // Each candidate owns disjoint keys, so at most keys.count + 1 can collide.
+        for offset in 0..<min(keys.count + 4, pairs.count) {
             let other = pairs[(start + offset) % pairs.count]
-            if other.front.caseInsensitiveCompare(card.front) != .orderedSame,
-               other.back.caseInsensitiveCompare(card.back) != .orderedSame {
+            if keys.isDisjoint(with: other.answerKeys), Card.normalized(other.back) != definition {
                 choices.append(other)
                 if choices.count == 3 { break }
             }

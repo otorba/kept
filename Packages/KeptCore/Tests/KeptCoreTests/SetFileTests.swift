@@ -7,6 +7,26 @@ import Testing
         try SetFile.decode(Data(json.utf8))
     }
 
+    @Test func vocabularyVariantsSurviveSavingAndAvoidAmbiguousChoices() throws {
+        let set = try decode("""
+        {"format":"flashcards/1","title":"Words","kind":"vocabulary","cards":[
+        {"id":"one","front":"postpone","back":"delay","example":"Not a cue.","alternatives":[" put off ","PUT OFF","  "],"examples":["We put off the trip.","Not a cue."]},
+        {"id":"two","front":"put off","back":"discourage"}]}
+        """).set
+        let first = set.cards[0]
+        #expect(first.accepts("PUT   OFF", vocabulary: true, allowTypo: false))
+        #expect(!first.accepts("put off", vocabulary: false, allowTypo: false))
+        #expect(first.missingTerm == "We ______ the trip.")
+        let bank = QuestionBank(cards: set.cards)
+        #expect(bank.choices(for: first).isEmpty)
+        #expect(bank.matchPairs().count == 1)
+        let encoded = SetFile.encode(set)
+        let saved = String(decoding: encoded, as: UTF8.self)
+        #expect(saved.contains(#""alternatives": ["put off"]"#))
+        #expect(saved.contains(#""examples": ["We put off the trip."]"#))
+        #expect(try SetFile.decode(encoded).set == set)
+    }
+
     @Test func decodesTheSpecExample() throws {
         let decoded = try decode("""
         {

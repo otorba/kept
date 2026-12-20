@@ -70,7 +70,13 @@ The import format and the storage format are the same. A file written by an AI o
 | `cards[].front` | yes | non-empty after trimming whitespace |
 | `cards[].back` | yes | non-empty after trimming whitespace |
 | `cards[].example` | no | string; an empty string is the same as absent |
+| `cards[].alternatives` | no | additional accepted vocabulary terms as an array of strings |
+| `cards[].examples` | no | additional example sentences as an array of strings |
 | `cards[].id` | no | card id, see below |
+
+The original example stays first. If only examples are supplied, the first becomes the primary example.
+Ignore blank and repeated additions after normalizing case and whitespace. Omit empty arrays on write.
+Older clients read the original fields but may strip additions when saving, so update all writers together.
 
 Readers ignore fields they do not know. Writers keep the key order above.
 
@@ -125,7 +131,7 @@ attempt never invalidates an otherwise valid grade. Example
 {"at":"2026-12-05T09:14:03.120Z","card":"abc","type":"practice","attempt":{"mode":"learn","prompt":"choice","outcome":"wrong","ms":1542,"confusedWith":"def"}}
 ```
 
-- `mode` is flashcards, learn, write, review, test or match.
+- `mode` is flashcards, learn, write, review, test, match, focus or spelling. Focus and spelling use practice lines only.
 - `prompt` is selfGrade, choice, trueFalse, typing, cloze or pair.
 - `outcome` is correct, wrong, blank, typo, acceptedTypo or overridden.
 - Optional `ms` measures elapsed time to first reveal or submission for individual prompts.
