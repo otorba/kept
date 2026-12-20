@@ -545,6 +545,109 @@ import UserNotifications
         #expect(!String(decoding: try Data(contentsOf: library.vault.ownLog), as: UTF8.self).contains("private string"))
     }
 
+    @Test func searchAndWriteUseAllSavedVocabularyFields() async throws {
+        let library = try await makeLibrary()
+        let card = Card(id: .random(), front: "put off", back: "delay", example: "We put off the trip.",
+                        alternatives: ["postpone"], examples: ["We put off our flight."])
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: [card]), replacing: nil)
+        #expect(entry.matches("postpone"))
+        #expect(entry.matches("flight"))
+        let session = Practice(library: library, entry: entry, mode: .write)
+        session.check("postpone")
+        try await session.advance()
+        #expect(try library.vault.readProgress().first?.event.attempt?.outcome == .correct)
+    }
+
+    @Test func focusPrioritizesMistakesAndRespectsSetAside() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("affect,influence\neffect,result\nother,remaining\nspare,extra")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        for id in [0, 0, 1, 2] {
+            try await library.record(.init(at: .now, card: cards[id].id, kind: .review(.hard)))
+        }
+        try await library.record(.init(at: .now, card: cards[2].id, kind: .aside))
+        let session = Practice(library: library, entry: entry, mode: .focus)
+        #expect(session.current == cards[0])
+        session.check("wrong")
+        try await session.advance()
+        #expect(session.current == cards[1])
+        session.check("effect")
+        try await session.advance()
+        #expect(session.current == cards[0])
+        session.check("affect")
+        try await session.advance()
+        #expect(session.current == nil)
+        #expect(library.progress.difficulties[cards[0].id]?.misses == 3)
+        #expect(library.progress.difficulties[cards[1].id] == nil)
+    }
+
+    @Test func writeDistinguishesAKnownWordFromATypo() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("affect,influence\neffect,result")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let session = Practice(library: library, entry: entry, mode: .write)
+        session.check(" Effect ")
+        #expect(!session.correct)
+        try await session.advance()
+        let event = try #require(library.vault.readProgress().first?.event)
+        #expect(event.attempt?.confusedWith == cards[1].id)
+        #expect(event.attempt?.outcome == .wrong)
+        #expect(event.kind == .review(.again))
+    }
+
+    @Test func aRepeatedConfusionReturnsInLearnAndFocusedPractice() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("affect,influence\neffect,result\nother,remaining\nspare,extra")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        for _ in 0..<2 {
+            let study = Practice(library: library, entry: entry, mode: .learn)
+            while !study.introductions.isEmpty { study.nextWord() }
+            study.check("effect")
+            try await study.advance()
+        }
+        let other = try await Library.load(library.vault.root, creating: false, device: DeviceID("phone")!)
+        let learn = Practice(library: other, entry: entry, mode: .learn)
+        while !learn.introductions.isEmpty { learn.nextWord() }
+        #expect(Set(learn.options) == ["affect", "effect"])
+        let before = other.schedules
+        let spelling = Practice(library: other, entry: entry, mode: .spelling)
+        spelling.check("affect")
+        try await spelling.advance()
+        #expect(other.progress.difficulties[cards[0].id]?.confusions[cards[1].id] == 2)
+        let mode = try #require(StudyMode(rawValue: "Focus practice"))
+        let focused = Practice(library: other, entry: entry, mode: mode)
+        #expect(focused.current == cards[0])
+        #expect(Set(focused.options) == ["affect", "effect"])
+        focused.check("affect")
+        try await focused.advance()
+        #expect(focused.current == cards[0])
+        #expect(focused.options.isEmpty)
+        focused.check("affect")
+        try await focused.advance()
+        #expect(focused.current == nil)
+        #expect(other.schedules == before)
+        #expect(try other.vault.readProgress().compactMap(\.event.kind) == [.review(.again), .review(.again)])
+        #expect(Practice(library: other, entry: entry, mode: mode).current == nil)
+    }
+
+    @Test func spellingRequiresTheSpokenTermWithoutChangingReview() async throws {
+        let library = try await makeLibrary()
+        let set = try SetFile.decode(Data(#"{"format":"flashcards/1","title":"Words","kind":"vocabulary","cards":[{"front":"linger","back":"remain","alternatives":["stay"]}]}"#.utf8)).set
+        let entry = try await library.save(set, replacing: nil)
+        let mode = try #require(StudyMode(rawValue: "Spelling"))
+        let drill = Practice(library: library, entry: entry, mode: mode)
+        for input in ["stay", "lingre", "LINGER"] {
+            drill.check(input)
+            #expect(drill.correct == (input == "LINGER"))
+            try await drill.advance()
+        }
+        #expect(drill.current == nil)
+        #expect(library.schedules.isEmpty)
+        let log = try library.vault.readProgress()
+        #expect(log.compactMap { $0.event.attempt?.mode.rawValue } == ["spelling", "spelling", "spelling"])
+        #expect(log.compactMap { $0.event.attempt?.outcome } == [.wrong, .typo, .correct])
+    }
+
     @Test func submittedTestDoesNotScheduleOrStoreText() async throws {
         let library = try await makeLibrary()
         let cards = try CardImport.delimited("linger,stay")

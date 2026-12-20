@@ -81,6 +81,14 @@ struct StrengthLegend: View {
 }
 
 extension View {
+    func duplicateWarning(_ message: Binding<String?>, proceed: @escaping () -> Void) -> some View {
+        alert("Repeated vocabulary", isPresented: Binding(get: { message.wrappedValue != nil },
+              set: { if !$0 { message.wrappedValue = nil } })) {
+            Button("Go back", role: .cancel) {}
+            Button("Save anyway", action: proceed)
+        } message: { Text(message.wrappedValue ?? "") }
+    }
+
     func fileAlert(_ message: Binding<String?>) -> some View {
         alert("Kept", isPresented: Binding(get: { message.wrappedValue != nil },
                                            set: { if !$0 { message.wrappedValue = nil } })) {

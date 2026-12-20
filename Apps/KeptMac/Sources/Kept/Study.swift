@@ -12,11 +12,17 @@ extension Duration {
 enum StudyMode: String, CaseIterable {
     case flashcards = "Flashcards", learn = "Learn", write = "Write", match = "Match", test = "Test"
 
+    case spelling = "Spelling", focus = "Focus practice"
+
+    var practiceOnly: Bool { self == .focus || self == .spelling }
+
     var details: (icon: String, description: String) {
         switch self {
         case .flashcards: ("rectangle.on.rectangle", "Flip the card and grade yourself")
         case .learn: ("graduationcap", "Rounds that go from choice to typing")
         case .write: ("pencil", "Type each answer from memory")
+        case .spelling: ("speaker.wave.2", "Listen and type the exact term")
+        case .focus: ("scope", "Practice recent misses and mix-ups")
         case .test: ("checklist", "Mixed questions with a score")
         case .match: ("square.grid.2x2", "Pair terms and definitions on time")
         }
@@ -31,7 +37,9 @@ final class Practice {
     private let vocabulary: Bool
     let review: ReviewSummary?
     private var bank: QuestionBank
+    private var byID: [CardID: Card]
     private var cards: [Card]
+    private(set) var contrast: Card?
     private var index = 0
     private var next: [Card] = []
     private var typing: Set<CardID> = []
@@ -61,7 +69,19 @@ final class Practice {
         self.title = title
         self.vocabulary = vocabulary
         self.review = review
-        self.cards = cards
+        byID = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
+        let issues = library.progress.difficulties
+        if mode.practiceOnly {
+            let ranked = cards.filter { mode == .spelling || issues[$0.id] != nil }.sorted { a, b in
+                let lhs = issues[a.id], rhs = issues[b.id]
+                let x = mode == .spelling ? lhs?.spelling : lhs?.misses
+                let y = mode == .spelling ? rhs?.spelling : rhs?.misses
+                if (x ?? 0) != (y ?? 0) { return (x ?? 0) > (y ?? 0) }
+                let first = lhs?.lastMiss ?? .distantPast, second = rhs?.lastMiss ?? .distantPast
+                return first == second ? a.id < b.id : first > second
+            }
+            self.cards = mode == .focus ? Array(ranked.prefix(10)) : ranked
+        } else { self.cards = cards }
         bank = QuestionBank(cards: cards)
         prepare()
     }
@@ -98,6 +118,7 @@ final class Practice {
         response = nil
         correct = false
         context = nil
+        contrast = nil
         options = []
         if mode == .learn, round == 1, index.isMultiple(of: Self.groupSize) {
             let now = Date.now
@@ -112,7 +133,7 @@ final class Practice {
 
     private func prepareQuestion() {
         started = .now
-        guard let current, mode == .learn, !typing.contains(current.id) else {
+        guard let current, mode == .learn || mode == .focus, !typing.contains(current.id) else {
             return
         }
         let word = isVocabulary(current)
@@ -120,9 +141,17 @@ final class Practice {
         let strong = level == .familiar || level == .mastered
         let returning = word && library.aside.needsCheck(current.id, at: .now)
         if !returning {
-            if strong && (word || review != nil) {
-                if word && level == .mastered { context = current.missingTerm }
-            } else {
+            if word && (!strong || mode == .focus), let issues = library.progress.difficulties[current.id],
+               let pair = issues.confusions.filter({ byID[$0.key] != nil && $0.value >= (mode == .focus ? 1 : 2) })
+                    .max(by: { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }),
+               let other = byID[pair.key], let choices = bank.contrast(for: current, with: other) {
+                contrast = other
+                options = choices
+            } else if strong && (word || review != nil) {
+                if mode == .learn && word && level == .mastered {
+                    context = current.missingTerm(startingAt: Int.random(in: 0...current.examples.count))
+                }
+            } else if mode == .learn {
                 options = bank.choices(for: current)
             }
         }
@@ -135,9 +164,17 @@ final class Practice {
         usedHint = hint != nil
         answeredAt = .now
         response = text
-        correct = options.isEmpty
-            ? current.accepts(text, vocabulary: isVocabulary(current), allowTypo: mode == .write && review == nil)
-            : current.front == text
+        if mode == .spelling {
+            correct = Card.normalized(text) == Card.normalized(current.spokenTerm)
+            return
+        }
+        if !options.isEmpty {
+            correct = current.front == text
+        } else if mode == .write && review == nil {
+            correct = bank.acceptsWrite(text, for: current, vocabulary: isVocabulary(current))
+        } else {
+            correct = current.accepts(text, vocabulary: isVocabulary(current), allowTypo: false)
+        }
     }
 
     func advance(override: Bool = false, setAside: Bool = false) async throws {
@@ -147,14 +184,20 @@ final class Practice {
         let passed = correct || override
         // A vocabulary choice can reveal a miss, but only typing can earn Good.
         let needsRecall = passed && movesToTyping
-        let adaptive = mode == .learn && isVocabulary(current)
-        let shouldGrade = adaptive ? !needsRecall && misses[current.id] == nil : round == 1
+        let adaptive = (mode == .learn || mode == .focus) && isVocabulary(current)
+        let shouldGrade = !mode.practiceOnly && (adaptive ? !needsRecall && misses[current.id] == nil : round == 1)
         let event: ProgressEvent
         if setAside {
             event = .init(at: .now, card: current.id, kind: .aside)
         } else if let response {
+            let source: StudyAttempt.Mode = switch mode {
+            case .focus: .focus
+            case .spelling: .spelling
+            case .learn: .learn
+            default: .write
+            }
             let attempt = bank.attempt(for: current, response: response, vocabulary: isVocabulary(current),
-                                       correct: correct, mode: review != nil ? .review : mode == .learn ? .learn : .write,
+                                       correct: correct, mode: review != nil ? .review : source,
                                        prompt: !options.isEmpty ? .choice : context == nil ? .typing : .cloze,
                                        ms: answerMS, overridden: override && !correct,
                                        retry: misses[current.id] != nil || (round > 1 && !adaptive), hint: usedHint)
@@ -167,6 +210,7 @@ final class Practice {
         if event.kind == .aside {
             typing.remove(current.id)
             bank.remove(current.id)
+            byID.removeValue(forKey: current.id)
         } else if passed && !needsRecall {
             known += 1
             typing.remove(current.id)

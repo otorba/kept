@@ -53,7 +53,7 @@ struct SetView: View {
                     } else if stats.active > 0 {
                         if compact {
                             VStack(spacing: 0) {
-                                ForEach(StudyMode.allCases, id: \.self) { mode in
+                                ForEach(modes, id: \.self) { mode in
                                     if mode != .flashcards { Divider().padding(.leading, 16) }
                                     modeButton(mode)
                                 }
@@ -62,7 +62,7 @@ struct SetView: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 Text("Study this set").fontWeight(.semibold)
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
-                                    ForEach(StudyMode.allCases, id: \.self) { mode in modeButton(mode) }
+                                    ForEach(modes, id: \.self) { mode in modeButton(mode) }
                                 }
                             }
                         }
@@ -110,6 +110,16 @@ struct SetView: View {
         }
         .disabled(saving)
         .fileAlert($error)
+    }
+
+    private var modes: [StudyMode] {
+        StudyMode.allCases.filter { mode in
+            if !mode.practiceOnly { return true }
+            guard entry.set.kind == .vocabulary else { return false }
+            return mode == .spelling || entry.set.cards.contains {
+                library.progress.difficulties[$0.id] != nil && library.mark(for: $0.id, at: .now) == nil
+            }
+        }
     }
 
     private var membership: some View {
@@ -179,7 +189,10 @@ struct SetView: View {
         let schedule = library.schedules[card.id]
         let level = schedule?.level ?? .new
         return adaptiveStack(spacing: 8) {
-            Text(card.front).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+            HStack {
+                Text(card.front).fontWeight(.semibold)
+                if entry.set.kind == .vocabulary { HearWord(card: card) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
             Text(card.back).frame(maxWidth: .infinity, alignment: .leading)
             if let mark {
                 let check = mark.returnsAt?.formatted(date: .abbreviated, time: .omitted) ?? "—"

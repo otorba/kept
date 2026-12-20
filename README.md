@@ -179,6 +179,20 @@ ten questions. Match and Test leave the Review schedule unchanged.
 For small sets Kept offers fewer choices or pairs and switches to typing when
 there is only one possible answer. Study actions require eligible cards.
 
+### Vocabulary tools
+
+In **Edit set**, open **More answers and examples** on a word. Add another accepted
+answer such as “postpone” for “put off”, or add sentences for practice. Search finds
+those answers and sentences. Write accepts minor typos unless you entered an actual
+answer for another card. When you save a term that already appears in another vocabulary
+set, Kept shows the set name. Choose **Save anyway** for a separate meaning.
+
+Use the speaker button to hear the full term with the system US English voice.
+**Spelling** asks for exactly what you heard, ignoring case and extra spaces.
+**Focus practice** appears when you have unresolved mistakes in the set. It picks
+up to ten active words and may ask you to distinguish two words before typing.
+Both exercises save practice history and leave Review dates unchanged.
+
 ## Daily Review
 
 Turn on **Include in Review** for a set or choose sets in **Review settings**.

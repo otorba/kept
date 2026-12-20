@@ -29,6 +29,7 @@ struct ImportView: View {
     @State private var sort = true
     @State private var busy = false
     @State private var saved: Vault.Entry?
+    @State private var duplicate: String?
     @State private var error: String?
 
     var body: some View {
@@ -91,7 +92,7 @@ struct ImportView: View {
                             Toggle("Include in Review", isOn: $include)
                             Toggle("Sort after import", isOn: $sort)
                             Spacer()
-                            Button(saved != nil ? "Retry settings" : sort ? "Import and sort" : "Import", action: save)
+                            Button(saved != nil ? "Retry settings" : sort ? "Import and sort" : "Import", action: { save() })
                                 .buttonStyle(ActionStyle(primary: true)).disabled(title.allSatisfy(\.isWhitespace))
                         }
                     }
@@ -111,6 +112,7 @@ struct ImportView: View {
             return true
         }
         .disabled(busy).fileAlert($error)
+        .duplicateWarning($duplicate) { save(allowRepeatedTerms: true) }
     }
 
     private var preview: some View {
@@ -198,18 +200,20 @@ struct ImportView: View {
         }
     }
 
-    private func save() {
+    private func save(allowRepeatedTerms: Bool = false) {
         busy = true
         Task {
             defer { busy = false }
             do {
                 if saved == nil {
                     let set = CardSet(title: title, kind: kind, cards: cards)
-                    saved = try await library.save(set, replacing: nil)
+                    saved = try await library.save(set, replacing: nil, allowRepeatedTerms: allowRepeatedTerms)
                 }
                 guard let saved else { return }
                 try await library.configure(saved, include: include, sort: sort)
                 finish(saved, sort)
+            } catch let Vault.LibraryError.duplicateTerm(term, title) {
+                duplicate = Vault.LibraryError.duplicateTerm(term, title).localizedDescription
             } catch {
                 self.error = saved == nil ? error.localizedDescription : "The set was saved. \(error.localizedDescription)"
             }

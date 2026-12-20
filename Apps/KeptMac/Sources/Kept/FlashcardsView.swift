@@ -10,6 +10,7 @@ struct FlashcardsView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(title: session.title, mode: "Flashcards", finish: finish) {
+                if let card = session.current { HearWord(card: card) }
                 Text("\(session.position) of \(session.total)").monospacedDigit()
                 Button("Set aside", systemImage: "archivebox") { answer(nil) }
                     .buttonStyle(ActionStyle())
@@ -78,9 +79,7 @@ struct FlashcardsView: View {
             if session.revealedAt != nil {
                 Text(card.front).font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.accentText)
                 Text(card.back).font(.system(size: 28, weight: .semibold)).tracking(-0.3)
-                if let example = card.example {
-                    Text(example).font(.system(size: 15)).italic().foregroundStyle(Palette.textSecondary)
-                }
+                VocabularyNotes(card: card).font(.system(size: 15))
             } else {
                 Text("Term").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.textSecondary)
                 Text(card.front).font(.system(size: 44, weight: .bold)).tracking(-0.9)

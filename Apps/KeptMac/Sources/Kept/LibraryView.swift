@@ -153,7 +153,7 @@ struct LibraryView: View {
             SetView(library: library, entry: selection, due: plan.counts[selection.id, default: 0], back: { self.selection = nil }, study: { mode in
                 switch mode {
                 case .flashcards: session = .cards(Flashcards(library: library, entry: selection))
-                case .learn, .write: session = .practice(Practice(library: library, entry: selection, mode: mode))
+                case .learn, .write, .spelling, .focus: session = .practice(Practice(library: library, entry: selection, mode: mode))
                 case .test: session = .test(selection)
                 case .match: session = .match(selection)
                 }

@@ -81,7 +81,7 @@ struct SortView: View {
                         VStack(spacing: 18) {
                             Text(card.front).font(.system(size: 40, weight: .bold))
                             Text(card.back).font(.system(size: 24, weight: .medium))
-                            if let example = card.example { Text(example).italic().foregroundStyle(Palette.textSecondary) }
+                            VocabularyNotes(card: card)
                         }
                         .multilineTextAlignment(.center).padding(32)
                         .frame(maxWidth: .infinity, minHeight: 320).panel(radius: 24)

@@ -39,12 +39,13 @@ struct PracticeView: View {
     var body: some View {
         VStack(spacing: 0) {
             SessionHeader(title: session.title, mode: session.review == nil ? session.mode.rawValue : "", finish: { advance(end: true) }) {
-                if session.introductions.isEmpty && session.response == nil {
+                if !session.mode.practiceOnly && session.introductions.isEmpty && session.response == nil {
                     Button("Set aside", systemImage: "archivebox") { advance(aside: true) }.buttonStyle(ActionStyle())
                 }
                 if !session.introductions.isEmpty {
                     Text("\(session.introductions.startIndex + 1) of \(session.introductions.endIndex)").monospacedDigit()
                 } else {
+                    if compact && session.mode.practiceOnly { Text(session.mode.rawValue).bold() }
                     Text(!compact && session.mode == .learn ? "Round \(session.round)" : session.progress).monospacedDigit()
                 }
             }
@@ -66,7 +67,11 @@ struct PracticeView: View {
                             .foregroundStyle(Palette.textSecondary).font(compact ? .caption2 : .body)
                         }
                         VStack(alignment: .leading, spacing: 16) {
-                            if compact && session.mode == .learn {
+                            if session.mode == .spelling {
+                                HearWord(card: card, labelled: true)
+                            } else if session.contrast != nil {
+                                Text("Choose between two words").fontWeight(.semibold).foregroundStyle(Palette.accentText)
+                            } else if compact && session.mode == .learn {
                                 Text(session.title).font(.footnote.bold()).foregroundStyle(Palette.accentText)
                                     .padding(.horizontal, 10).padding(.vertical, 5)
                                     .background(Palette.accentSoft, in: Capsule())
@@ -77,7 +82,9 @@ struct PracticeView: View {
                             if session.context != nil {
                                 Text(card.back).font(.headline)
                             }
-                            if let hint = session.hint {
+                            if session.mode == .spelling {
+                                Text("Listen and type the exact term.").foregroundStyle(Palette.textSecondary)
+                            } else if let hint = session.hint {
                                 Text("Starts with \(String(hint))").foregroundStyle(Palette.accentText)
                             } else if session.options.isEmpty {
                                 Text(session.context == nil ? "Type the term." : "Type the missing term.")
@@ -125,12 +132,13 @@ struct PracticeView: View {
         VStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 20) {
                 Label("New word", systemImage: "book").font(.headline).foregroundStyle(Palette.accentText)
-                Text(card.front).font(.system(size: compact ? 34 : 40, weight: .bold))
-                Text(card.back).font(.title2)
-                if let example = card.example {
-                    Divider()
-                    Text(example).font(.title3).italic().foregroundStyle(Palette.textSecondary)
+                HStack {
+                    Text(card.front).font(.system(size: compact ? 34 : 40, weight: .bold))
+                    HearWord(card: card)
                 }
+                Text(card.back).font(.title2)
+                if !card.allExamples.isEmpty { Divider() }
+                VocabularyNotes(card: card).font(.title3)
             }
             .padding(compact ? 24 : 34).frame(maxWidth: .infinity, alignment: .leading)
             .panel(radius: 24).shadow(color: .black.opacity(0.05), radius: 12, y: 7)
@@ -167,6 +175,7 @@ struct PracticeView: View {
                     .panel(border: right ? Palette.accent : wrong ? Palette.warnStrong : Palette.border,
                            fill: right ? Palette.accentSoft : wrong ? Palette.warnSoft : Palette.surface)
                 }
+                .accessibilityLabel(text)
                 .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [])
             }
         }
@@ -178,9 +187,16 @@ struct PracticeView: View {
                 if !session.correct {
                     result(session.mode == .write ? "You wrote" : "You answered", text: response.isEmpty ? "No answer" : response, right: false)
                 }
-                result(session.correct ? "Correct" : "Answer", text: card.front, right: true)
+                HStack {
+                    result(session.correct ? "Correct" : "Answer",
+                           text: session.mode == .spelling ? card.spokenTerm : card.front, right: true)
+                    HearWord(card: card)
+                }
             }
-            if let example = card.example { Text(example).italic().foregroundStyle(Palette.textSecondary) }
+            if let other = session.contrast {
+                Text("**\(other.front)** — \(other.back)").foregroundStyle(Palette.textSecondary)
+            }
+            VocabularyNotes(card: card)
             adaptiveStack {
                 if !session.correct { Text("The card comes back later in this session.") }
                 else if session.movesToTyping { Text("The card moves to Typing.") }

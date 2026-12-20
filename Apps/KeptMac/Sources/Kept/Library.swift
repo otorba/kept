@@ -202,8 +202,8 @@ final class Library {
         progress.plan(entries: entries, settings: settings, at: now)
     }
 
-    func save(_ set: CardSet, replacing original: Vault.Entry?) async throws -> Vault.Entry {
-        let saved = try await write { try $0.save(set, replacing: original) }
+    func save(_ set: CardSet, replacing original: Vault.Entry?, allowRepeatedTerms: Bool = false) async throws -> Vault.Entry {
+        let saved = try await write { try $0.save(set, replacing: original, allowRepeatedTerms: allowRepeatedTerms) }
         if let index = entries.firstIndex(where: { $0.id == saved.id }) {
             entries[index] = saved
         } else {
@@ -276,8 +276,7 @@ final class Library {
 extension Vault.Entry {
     func matches(_ text: String) -> Bool {
         text.isEmpty || set.title.localizedStandardContains(text) || set.cards.contains { card in
-            card.front.localizedStandardContains(text) || card.back.localizedStandardContains(text)
-                || card.example?.localizedStandardContains(text) == true
+            card.containsText { $0.localizedStandardContains(text) }
         }
     }
 }

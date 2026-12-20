@@ -8,7 +8,7 @@ final class KeptUITests: XCTestCase {
     private func launch(dark: Bool, count: Int = 6) {
         let cards = [
             #"{"id":"ramp","front":"ramp up","back":"to increase the level or speed of an activity","example":"We ramp up production in June."}"#,
-            #"{"front":"roll out","back":"to release a product or feature in steps"}"#,
+            #"{"id":"roll","front":"roll out","back":"to release a product or feature in steps"}"#,
             #"{"front":"sign off","back":"to give formal approval"}"#,
             #"{"front":"phase out","back":"to stop using something in steps"}"#,
             #"{"front":"push back","back":"to disagree with a plan or a request"}"#,
@@ -174,6 +174,74 @@ final class KeptUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    func testVocabularyTools() {
+        for dark in [false, true] {
+            app.launchEnvironment["KEPT_UI_PROGRESS"] = """
+            {"at":"2026-01-10T12:00:00.000Z","card":"ramp","type":"review","grade":1,"attempt":{"mode":"learn","prompt":"choice","outcome":"wrong","confusedWith":"roll"}}
+            """
+            launch(dark: dark, count: 2)
+            press(button("Phrasal verbs"))
+            press(button("Focus practice"))
+            XCTAssertTrue(button("roll out").waitForExistence(timeout: 3))
+            capture("Contrast")
+            press(button("ramp up"))
+            press(button("Continue"))
+            XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 3))
+            press(button("End session"))
+            press(button("Spelling"))
+            XCTAssertTrue(button("Hear word").waitForExistence(timeout: 3))
+            press(button("Hear word"))
+            capture("Spelling")
+            press(button("I do not know"))
+            XCTAssertTrue(app.staticTexts["ramp up"].waitForExistence(timeout: 3))
+            press(button("End session"))
+            press(button("Edit set"))
+            press(button("More answers and examples"))
+            #if os(iOS)
+            XCTAssertGreaterThanOrEqual(button("Add answer").frame.height, 44)
+            XCTAssertGreaterThanOrEqual(button("Add example").frame.height, 44)
+            #endif
+            press(button("Add answer"))
+            let alias = app.descendants(matching: .any).matching(identifier: "Alternative answer").firstMatch
+            press(alias)
+            alias.typeText("accelerate")
+            press(button("Add example"))
+            let example = app.descendants(matching: .any).matching(identifier: "Additional example").firstMatch
+            press(example)
+            example.typeText("They ramp up hiring.")
+            capture("Vocabulary editor")
+            press(button("Done"))
+            press(button("Write"))
+            let answer = app.textFields.firstMatch
+            press(answer)
+            answer.typeText("accelerate")
+            press(button("Check"))
+            XCTAssertTrue(app.staticTexts["Correct"].waitForExistence(timeout: 3))
+            XCTAssertTrue(app.staticTexts["They ramp up hiring."].exists)
+            capture("Vocabulary feedback")
+            press(button("End session"))
+            app.terminate()
+        }
+    }
+
+    func testRepeatedTermNeedsConfirmation() {
+        launch(dark: false, count: 1)
+        press(button("New set"))
+        for (index, text) in ["Second set", "RAMP UP", "to raise"].enumerated() {
+            let field = app.textFields.element(boundBy: index)
+            press(field)
+            field.typeText(text)
+        }
+        press(button("Done"))
+        press(app.buttons["Go back"])
+        XCTAssertTrue(button("Done").exists)
+        press(button("Done"))
+        press(app.buttons["Save anyway"])
+        XCTAssertTrue(button("Edit set").waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["Second set"].firstMatch.exists)
+        app.terminate()
     }
 
     func testLibraryToSet() {
