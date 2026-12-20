@@ -26,6 +26,36 @@ both Finder and Files. The folder provider handles file transfers between device
 After changing the shared Kept mark, run `make -C Apps/KeptMac iphone-icon` to
 regenerate the opaque 1024-pixel icon in the iPhone asset catalog.
 
+## Update personal builds after a push
+
+On the development Mac, run `Scripts/release --push` from the repository root when
+you want to publish the current commit to the same branch on `origin`. The command
+tests KeptCore and KeptMac, verifies the Mac bundle and builds for the iPhone simulator
+before pushing. It builds from a temporary copy of the commit, so local edits stay
+out of the release. Both apps use the commit count as the build number.
+
+After a successful push, the command replaces `Apps/KeptMac/.build/Kept.app`.
+Quit and reopen Kept to use the new version if it was running. Other copies of the
+app stay untouched. An ordinary `git push` has no installation step.
+
+For iPhone updates, first install Kept once from Xcode with your Personal Team and a
+unique bundle identifier. Keep Developer Mode enabled. Connect and unlock the phone
+before the push and finish any edits or study session. The command uses the signing
+settings from your local Xcode project. It skips the phone if it can't identify one
+connected iPhone with the matching app. A signing or installation failure leaves
+the push and Mac update in place.
+
+- `Scripts/release --install` retries the update without another push. HEAD must match
+  the local tracking ref for the current branch on `origin`.
+- `Scripts/release --check` runs the tests and builds without pushing or installing.
+  The signed iPhone build needs an available phone and valid signing setup.
+- `Scripts/test-release` exercises the release workflow with simulated Git and
+  device responses in a temporary repository.
+
+[Personal Team profiles](https://developer.apple.com/help/account/basics/about-your-developer-account)
+expire after seven days. If needed, rebuild with the phone connected so Xcode can
+renew the profile. There is no background renewal service.
+
 ## Vault and cards
 
 Choose an empty folder to create a vault or select the folder containing an existing

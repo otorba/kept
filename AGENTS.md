@@ -32,6 +32,13 @@ and `docs/scheduler.md` for the approved FSRS-6 mapping. Keep decisions there as
 
 ## Verification
 
+When the owner explicitly requests a push, use `Scripts/release --push` from the repo root after
+the relevant feature tests pass. It runs both unit suites, builds the Mac app and iPhone simulator
+target, pushes the tested commit, then updates the local Mac bundle and an available paired iPhone.
+Report the push, Mac update and phone update or skip separately. Never commit personal Xcode signing
+overrides. For a missed device update, use `Scripts/release --install` on the already pushed commit.
+Use `Scripts/release --check` to validate builds without pushing or installing.
+
 From the repository root, run `swift test --package-path Apps/KeptMac` to build the app with KeptUI
 and run the Mac tests. Launch it with `swift run --package-path Apps/KeptMac Kept`.
 Build the local release bundle with `make -C Apps/KeptMac app`. It includes an icon rendered from KeptUI.

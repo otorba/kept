@@ -1,0 +1,105 @@
+#!/bin/zsh -f
+# Run the release command in a disposable checkout with no remotes or real device tools.
+set -euo pipefail
+script=${0:A:h}/release
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+mkdir -p bin Apps/KeptMac/Bundle Packages
+plutil -create xml1 Apps/KeptMac/Bundle/Info.plist
+git init -q -b core
+echo committed > Apps/version
+touch Packages/test
+git add Apps Packages
+git -c user.email=test@example.com -c user.name=Kept commit -qm fixture
+echo uncommitted > Apps/version
+export trace=$work/actions
+export PATH="$work/bin:$PATH"
+
+cat > bin/tool <<'TOOL'
+#!/bin/zsh -f
+set -eu
+case ${0:t} in
+  git)
+    if [[ $1 != push ]]; then exec /usr/bin/git "$@"; fi
+    echo push >> "$trace"
+    [[ $2 == origin && $3 == "$(/usr/bin/git rev-parse HEAD):refs/heads/core" && $scenario != rejected ]] ;;
+  swift)
+    if [[ $1 != test ]]; then exec /usr/bin/swift "$@"; fi
+    [[ $(cat Apps/version) == committed ]]
+    echo "$3" >> "$trace"
+    [[ $scenario != failing ]] ;;
+  make)
+    mkdir -p Apps/KeptMac/.build/Kept.app/Contents
+    cp Apps/version Apps/KeptMac/.build/Kept.app/Contents/version ;;
+  xcodebuild)
+    if [[ "$*" == *-showBuildSettings* ]]; then
+      echo '[{"target":"Kept","buildSettings":{"DEVELOPMENT_TEAM":"TEST","PRODUCT_BUNDLE_IDENTIFIER":"example.Kept"}}]'
+    elif [[ "$*" == *platform=iOS\ Simulator* ]]; then
+      echo simulator >> "$trace"
+      [[ $scenario != brokenIOS ]]
+    else
+      echo phone-build >> "$trace"
+    fi ;;
+  xcrun)
+    case "$*" in
+      *'list devices'*)
+        case $scenario in
+          absent) ;;
+          multiple) printf 'phone1\nphone2\n' ;;
+          *) echo phone1 ;;
+        esac ;;
+      *lockState*)
+        if [[ $scenario == disconnected ]] && grep -q phone-build "$trace"; then exit 1; fi
+        if [[ $scenario == locked ]]; then echo '{"result":{"passcodeRequired":true}}'
+        else echo '{"result":{"passcodeRequired":false}}'; fi ;;
+      *'info apps'*)
+        if [[ $scenario == other ]]; then echo '{"result":{"apps":[]}}'
+        else echo '{"result":{"apps":[{"bundleIdentifier":"example.Kept"}]}}'; fi ;;
+      *'install app'*) echo install >> "$trace" ;;
+      *) exit 2 ;;
+    esac ;;
+esac
+TOOL
+chmod +x bin/tool
+for tool in git swift make xcodebuild xcrun; do ln -s tool bin/$tool; done
+cp "$script" bin/release
+mkdir -p Apps/KeptMac/.build/Kept.app/Contents
+version=Apps/KeptMac/.build/Kept.app/Contents/version
+export scenario
+for scenario in failing brokenIOS rejected check absent multiple locked other disconnected ready unpushed retry; do
+    echo previous > "$version"
+    : > "$trace"
+    mode=--push
+    case $scenario in
+        check) mode=--check ;;
+        unpushed) mode=--install ;;
+        retry) git update-ref refs/remotes/origin/core HEAD; mode=--install ;;
+    esac
+    result=0
+    bin/release "$mode" > "$work/log" 2>&1 || result=$?
+    actions=$(paste -sd , "$trace")
+    tests=Packages/KeptCore,Apps/KeptMac,simulator
+    expected=$tests,push
+    installed=committed
+    case $scenario in
+        failing) expected=Packages/KeptCore; installed=previous ;;
+        brokenIOS) expected=$tests; installed=previous ;;
+        rejected) installed=previous ;;
+        check) expected=$tests,phone-build; installed=previous ;;
+        disconnected) expected+=,phone-build ;;
+        ready) expected+=,phone-build,install ;;
+        unpushed) expected=$tests; installed=previous ;;
+        retry) expected=$tests,phone-build,install ;;
+    esac
+    case $scenario in
+        failing|brokenIOS|rejected|unpushed) success=1 ;;
+        *) success=0 ;;
+    esac
+    if [[ $actions != "$expected" || $(cat "$version") != "$installed" || $((result != 0)) != $success ]]; then
+        cat "$work/log"
+        echo "Failed $scenario (exit $result, actions $actions, Mac $(cat "$version"))"
+        exit 1
+    fi
+    echo "Passed $scenario"
+done
