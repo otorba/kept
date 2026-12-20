@@ -32,6 +32,11 @@ for which Sort has started, even before the first answer. A completed Sort needs
 when all cards have a placement. Limits are nonnegative, target is 85, 90 or 95 and questions
 are `automatic`, `flashcards` or `typing`. An unreadable settings payload blocks loading and saving.
 
+Statistics can store two optional integers in the same compressed settings object.
+`dailyReviewGoal` is a positive number of grades per study day. `weeklyDayGoal`
+is 1 through 7 active study days, starting Monday. Omission disables each goal.
+They do not change Review limits, scheduling or which events get written.
+
 When enabled, Kept makes one snapshot per local day while the vault is open.
 Each `backups/kept-YYYY-MM-DD/` contains `vault.json`, `sets/`, `progress/` and a
 `.kept-backup` marker. Rotation keeps 14 completed daily snapshots and ignores unmarked folders.

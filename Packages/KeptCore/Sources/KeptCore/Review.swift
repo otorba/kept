@@ -5,6 +5,8 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
         case automatic, flashcards, typing
     }
 
+    public var dailyReviewGoal: Int?
+    public var weeklyDayGoal: Int?
     public var reviews = 40
     public var newCards = 10
     public var target = 90
@@ -31,7 +33,8 @@ public struct ReviewSettings: Codable, Equatable, Sendable {
     public var scheduler: FSRS { FSRS(desiredRetention: Double(target) / 100) }
 
     fileprivate var valid: Bool {
-        reviews >= 0 && newCards >= 0 && [85, 90, 95].contains(target) && (0..<1440).contains(minuteOfDay)
+        (dailyReviewGoal ?? 1) > 0 && (1...7).contains(weeklyDayGoal ?? 1)
+            && reviews >= 0 && newCards >= 0 && [85, 90, 95].contains(target) && (0..<1440).contains(minuteOfDay)
     }
 }
 

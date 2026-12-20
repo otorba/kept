@@ -98,6 +98,30 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
 }
 
 @Suite struct VaultTests {
+    @Test func studyGoalsSurviveSettingsUpdatesAcrossDevices() throws {
+        let vault = try makeVault()
+        let old = try vault.readSettings()
+        var payload = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as? [String: Any])
+        #expect(payload["dailyReviewGoal"] == nil && payload["weeklyDayGoal"] == nil)
+        payload["dailyReviewGoal"] = 15
+        payload["weeklyDayGoal"] = 4
+        var next = try JSONDecoder().decode(ReviewSettings.self, from: JSONSerialization.data(withJSONObject: payload))
+        next.mixed.toggle()
+        try vault.saveSettings(next, replacing: old)
+        let phone = try Vault(opening: vault.root, device: device("phone"))
+        let data = try JSONEncoder().encode(phone.readSettings())
+        let restored = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(restored["dailyReviewGoal"] as? Int == 15)
+        #expect(restored["weeklyDayGoal"] as? Int == 4)
+        var invalid = next
+        invalid.weeklyDayGoal = 8
+        #expect(throws: Vault.SettingsError.self) { try phone.saveSettings(invalid, replacing: next) }
+        invalid = next
+        invalid.dailyReviewGoal = 0
+        #expect(throws: Vault.SettingsError.self) { try phone.saveSettings(invalid, replacing: next) }
+    }
+
+
     private func makeVault(device id: String = "mac") throws -> Vault {
         let root = FileManager.default.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
         return try Vault(creating: root, device: device(id))
