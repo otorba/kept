@@ -14,12 +14,25 @@ git add Apps Packages
 git -c user.email=test@example.com -c user.name=Kept commit -qm fixture
 echo uncommitted > Apps/version
 export trace=$work/actions
+export HOME=$work
+export cache="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+mkdir -p "$cache"
+export uuid=01234567-89AB-CDEF-0123-456789ABCDEF
+cat > original <<EOF
+<plist version="1.0"><dict>
+<key>UUID</key><string>$uuid</string>
+<key>ExpirationDate</key><date>$(date -u -v+12H '+%Y-%m-%dT%H:%M:%SZ')</date>
+<key>Entitlements</key><dict><key>application-identifier</key><string>TEST.example.Kept</string></dict>
+<key>ProvisionedDevices</key><array><string>phone1</string></array>
+</dict></plist>
+EOF
 export PATH="$work/bin:$PATH"
 
 cat > bin/tool <<'TOOL'
 #!/bin/zsh -f
 set -eu
 case ${0:t} in
+  security) cat "${@[-1]}" ;;
   git)
     if [[ $1 != push ]]; then exec /usr/bin/git "$@"; fi
     echo push >> "$trace"
@@ -40,12 +53,24 @@ case ${0:t} in
       [[ $scenario != brokenIOS ]]
     else
       echo phone-build >> "$trace"
+      [[ $scenario != signingFailure ]] || exit 1
+      app=Phone/Build/Products/Release-iphoneos/Kept.app
+      mkdir -p "$app"
+      if [[ $scenario == renewal || $scenario == installFailure ]]; then
+        [[ ! -e $cache/$uuid.mobileprovision ]]
+        [[ $(cat Apps/version) == committed ]]
+        sed 's|<date>.*</date>|<date>2099-12-27T17:36:24Z</date>|' "$HOME/original" > "$app/embedded.mobileprovision"
+      else
+        cp "$HOME/original" "$app/embedded.mobileprovision"
+      fi
     fi ;;
   xcrun)
     case "$*" in
       *'list devices'*)
+        if [[ $scenario == renewal && "$*" != *available* ]]; then exit 0; fi
         case $scenario in
           absent) ;;
+          wrongPhone) echo phone2 ;;
           multiple) printf 'phone1\nphone2\n' ;;
           *) echo phone1 ;;
         esac ;;
@@ -55,15 +80,17 @@ case ${0:t} in
         else echo '{"result":{"passcodeRequired":false}}'; fi ;;
       *'info apps'*)
         if [[ $scenario == other ]]; then echo '{"result":{"apps":[]}}'
-        else echo '{"result":{"apps":[{"bundleIdentifier":"example.Kept"}]}}'; fi ;;
-      *'install app'*) echo install >> "$trace" ;;
+        else echo '{"result":{"apps":[{"bundleIdentifier":"example.Kept","bundleVersion":"1","builtByDeveloper":true}]}}'; fi ;;
+      *'install app'*) echo install >> "$trace"; [[ $scenario != installFailure ]] ;;
       *) exit 2 ;;
     esac ;;
 esac
 TOOL
 chmod +x bin/tool
-for tool in git swift make xcodebuild xcrun; do ln -s tool bin/$tool; done
+for tool in git swift make xcodebuild xcrun security; do ln -s tool bin/$tool; done
 cp "$script" bin/release
+mkdir Scripts
+cp "${script:h}/iphone-profile" Scripts/
 mkdir -p Apps/KeptMac/.build/Kept.app/Contents
 version=Apps/KeptMac/.build/Kept.app/Contents/version
 export scenario
@@ -102,4 +129,35 @@ for scenario in failing brokenIOS rejected check absent multiple locked other di
         exit 1
     fi
     echo "Passed $scenario"
+done
+
+# A local commit after the last installation must never get deployed by renewal.
+echo later > Apps/version
+git add Apps/version
+git -c user.email=test@example.com -c user.name=Kept commit -qm later
+echo previous > "$version"
+cp original "$cache/$uuid.mobileprovision"
+for scenario in locked wrongPhone changedCache signingFailure unchanged installFailure renewal fresh; do
+    : > "$trace"
+    result=0
+    if [[ $scenario == changedCache ]]; then echo changed > "$cache/$uuid.mobileprovision"; fi
+    bin/release --renew > "$work/log" 2>&1 || result=$?
+    actions=$(paste -sd , "$trace")
+    case $scenario in
+        locked|wrongPhone|changedCache) expected='' ;;
+        signingFailure|unchanged) expected=phone-build ;;
+        installFailure|renewal) expected=phone-build,install ;;
+        fresh) expected='' ;;
+    esac
+    if [[ $actions != "$expected" || $(cat "$version") != previous ]]; then
+        cat "$work/log"; echo "Failed renewal $scenario ($actions)"; exit 1
+    fi
+    case $scenario in
+        changedCache)
+            [[ $result != 0 && $(cat "$cache/$uuid.mobileprovision") == changed ]] || exit 1
+            cp original "$cache/$uuid.mobileprovision" ;;
+        renewal|fresh) cmp original ".build/iphone/$uuid.mobileprovision.bak"; [[ $result == 0 ]] || { cat "$work/log"; exit 1; } ;;
+        *) [[ $result != 0 ]] && cmp original "$cache/$uuid.mobileprovision" || exit 1 ;;
+    esac
+    echo "Passed renewal $scenario"
 done

@@ -1,0 +1,44 @@
+# Sourced by release. Read the actual signed profile, even when Xcode reused one.
+recordPhoneBuild() {
+    local profile=$1 destination=$2 metadata expires uuid digest
+    metadata=$(security cms -D -i "$profile")
+    [[ $(plutil -extract Entitlements.application-identifier raw -o - - <<< "$metadata") == "$team.$bundle" ]] ||
+        { echo "Unexpected signing identity." >&2; return 1; }
+    plutil -extract ProvisionedDevices json -o - - <<< "$metadata" |
+        jq -e --arg device "$phone" 'index($device) != null' >/dev/null ||
+        { echo "Profile does not include this iPhone." >&2; return 1; }
+    expires=$(plutil -extract ExpirationDate raw -o - - <<< "$metadata")
+    uuid=$(plutil -extract UUID raw -o - - <<< "$metadata")
+    digest=$(shasum -a 256 < "$profile")
+    jq -n --arg revision "$revision" --arg build "$build" --arg phone "$phone" \
+        --arg team "$team" --arg bundle "$bundle" --arg expires "$expires" \
+        --arg uuid "$uuid" --arg digest "${digest%% *}" \
+        '{revision:$revision, build:$build, phone:$phone, team:$team, bundle:$bundle,
+          expires:$expires, uuid:$uuid, digest:$digest}' > "$destination"
+}
+
+# Only set aside the exact profile embedded in the installed Kept build.
+prepareRenewal() {
+    local uuid digest
+    uuid=$(jq -er '.uuid | select(test("^[A-Fa-f0-9-]{36}$"))' "$receipt")
+    local cached="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.mobileprovision"
+    [[ -e $cached ]] || return 0
+    [[ -f $cached && ! -L $cached ]] || { echo "Unexpected profile path." >&2; return 1; }
+    digest=$(shasum -a 256 < "$cached")
+    [[ ${digest%% *} == $(jq -er .digest "$receipt") ]] ||
+        { echo "Cached profile changed. Leaving it in place." >&2; return 1; }
+    backup="$state/$uuid.mobileprovision.bak"
+    if [[ -e $backup ]] && ! cmp -s "$backup" "$cached"; then
+        echo "Existing backup differs. Leaving both profiles in place." >&2
+        return 1
+    fi
+    restoreTo=$cached
+    mv -f "$cached" "$backup"
+}
+
+finishRelease() {
+    if [[ -n $restoreTo && ! -e $restoreTo && -f $backup ]]; then
+        cp -np "$backup" "$restoreTo" || echo "Restore Kept's cached profile from $backup." >&2
+    fi
+    rm -rf "$stage"
+}

@@ -52,9 +52,27 @@ the push and Mac update in place.
 - `Scripts/test-release` exercises the release workflow with simulated Git and
   device responses in a temporary repository.
 
+### Renew the free iPhone build
+
 [Personal Team profiles](https://developer.apple.com/help/account/basics/about-your-developer-account)
-expire after seven days. If needed, rebuild with the phone connected so Xcode can
-renew the profile. There is no background renewal service.
+expire seven days after Apple issues them. A rebuild can reuse the same profile.
+After installing a phone build, the release command records its Git revision,
+build number, device, signing details and expiry in the ignored `.build/iphone/`
+folder. Keep that folder private. A manual Xcode install can make this record stale.
+
+Run `Scripts/release --renew` daily from the development Mac. The owner's Mac has
+a local Codex schedule for this. A new checkout needs its own schedule and an
+initial install through the release command. The check exits early until 48 hours
+before expiry. When due, it needs the Mac awake, Xcode signed in, and the paired
+iPhone unlocked and reachable over Wi-Fi or USB with Developer Mode enabled.
+
+Renewal rebuilds the recorded revision for that phone only. It sets aside the
+[cached profile](https://developer.apple.com/help/account/provisioning-profiles/edit-download-or-delete-profiles/)
+only when its contents match the last installed profile. It keeps a backup in
+`.build/iphone/` and restores a missing cache entry on failure. Installation
+requires a later, valid expiry. If the device is unavailable or Apple returns
+the same expiry, retry with `Scripts/release --renew`. A missed renewal can
+temporarily prevent Kept from opening. Leave the app installed for the retry.
 
 ## Vault and cards
 
