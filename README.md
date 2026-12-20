@@ -4,18 +4,17 @@ Native flashcards for Apple Silicon Macs and iPhone. Requires macOS 27 or iOS 27
 
 ## Mac
 
-Open
+Open the installed app at `/Applications/Kept.app`. For development, open
 `Apps/KeptMac/Package.swift` in Xcode and run the Kept scheme, or use the terminal from the repo root.
 
 ```sh
 swift run --package-path Apps/KeptMac Kept
 ```
 
-To build and open a local app bundle with the Kept icon, run the following from the repo root.
+To build a development bundle with the Kept icon, run this from the repo root.
 
 ```sh
 make -C Apps/KeptMac app
-open Apps/KeptMac/.build/Kept.app
 ```
 
 ## iPhone
@@ -39,7 +38,7 @@ a new chat to use the updated tools. When Mac, iPhone and shared package sources
 unchanged from the previous remote revision, it skips both app installations. The
 iPhone renewal schedule continues using the last installed build.
 
-When native code changes, the command replaces `Apps/KeptMac/.build/Kept.app`.
+When native code changes, the command installs or updates `/Applications/Kept.app` in place.
 Quit and reopen Kept to use the new version if it was running. Other copies of the
 app stay untouched. An ordinary `git push` has no installation step.
 

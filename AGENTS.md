@@ -34,7 +34,8 @@ and `docs/scheduler.md` for the approved FSRS-6 mapping. Keep decisions there as
 
 When the owner explicitly requests a push, use `Scripts/release --push` from the repo root after
 the relevant feature tests pass. It runs both unit suites, builds the Mac app and iPhone simulator
-target, pushes the tested commit, then updates the local Mac bundle and an available paired iPhone.
+target, pushes the tested commit, then updates `/Applications/Kept.app` and an available paired iPhone
+when native sources change. Plugin-only pushes skip both app installations.
 Report the push, Mac update and phone update or skip separately. Never commit personal Xcode signing
 overrides. For a missed device update, use `Scripts/release --install` on the already pushed commit.
 Use `Scripts/release --check` to validate builds without pushing or installing.

@@ -76,16 +76,26 @@ if [[ $mode != --renew ]]; then
             echo "Mac and iPhone sources unchanged. Skipped both app installs."
             exit "$pluginStatus"
         fi
+        # Only swap an existing Kept installation. Never overwrite another app or a link.
+        destination="${KEPT_APPLICATIONS_DIR:-/Applications}/Kept.app"
+        operation=install
+        if [[ -L $destination || -e $destination ]]; then
+            if [[ -L $destination || $(plutil -extract CFBundleIdentifier raw "$destination/Contents/Info.plist") != app.kept.Kept ]]; then
+                echo "Refusing to replace $destination. Check the existing app." >&2
+                exit 1
+            fi
+            operation=update
+        fi
         # Swap the entire verified bundle on the same volume. A running app can finish normally.
         swift -e '
             import Darwin
             let paths = CommandLine.arguments
-            let flags = access(paths[2], F_OK) == 0 ? RENAME_SWAP : RENAME_EXCL
+            let flags = paths[3] == "update" ? RENAME_SWAP : RENAME_EXCL
             if renamex_np(paths[1], paths[2], UInt32(flags)) != 0 {
                 perror("Installing Kept on Mac")
                 exit(1)
             }
-        ' "$stage/$mac/Kept.app" "$root/$mac/Kept.app"
+        ' "$stage/$mac/Kept.app" "$destination" "$operation"
         echo "Mac updated to build $build. Reopen Kept if running."
     fi
 fi

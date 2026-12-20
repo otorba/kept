@@ -10,6 +10,7 @@ cp "${script:h}/kept-plugin" Scripts/
 echo '{"version":"0.4.0"}' > Apps/KeptMCP/Plugin/.codex-plugin/plugin.json
 echo '{}' > Apps/KeptMCP/marketplace.json
 plutil -create xml1 Apps/KeptMac/Bundle/Info.plist
+plutil -insert CFBundleIdentifier -string app.kept.Kept Apps/KeptMac/Bundle/Info.plist
 git init -q -b core
 echo committed > Apps/version
 touch Packages/test
@@ -66,6 +67,7 @@ case ${0:t} in
     [[ $scenario != failing ]] ;;
   make)
     mkdir -p Apps/KeptMac/.build/Kept.app/Contents
+    cp Apps/KeptMac/Bundle/Info.plist Apps/KeptMac/.build/Kept.app/Contents/
     cp Apps/version Apps/KeptMac/.build/Kept.app/Contents/version ;;
   xcodebuild)
     if [[ "$*" == *-showBuildSettings* ]]; then
@@ -112,11 +114,14 @@ chmod +x bin/tool
 for tool in git swift make xcodebuild xcrun security codesign codex; do ln -s tool bin/$tool; done
 cp "$script" bin/release
 cp "${script:h}/iphone-profile" Scripts/
-mkdir -p Apps/KeptMac/.build/Kept.app/Contents
-version=Apps/KeptMac/.build/Kept.app/Contents/version
+export KEPT_APPLICATIONS_DIR="$work/Test Applications"
+macApp="$KEPT_APPLICATIONS_DIR/Kept.app"
+mkdir -p "$macApp/Contents"
+cp Apps/KeptMac/Bundle/Info.plist "$macApp/Contents/"
+version="$macApp/Contents/version"
 export scenario
 export expectedVersion=committed
-for scenario in failing pluginTestFailure brokenIOS rejected check absent multiple locked other disconnected ready disabled pluginFailure unpushed retry; do
+for scenario in failing pluginTestFailure brokenIOS rejected check absent multiple unrelated linked locked other disconnected ready disabled pluginFailure unpushed retry; do
     echo previous > "$version"
     echo previous > "$pluginRoot/bin/KeptMCP"
     chmod +x "$pluginRoot/bin/KeptMCP"
@@ -124,6 +129,11 @@ for scenario in failing pluginTestFailure brokenIOS rejected check absent multip
     mode=--push
     case $scenario in
         check) mode=--check ;;
+        multiple) mv "$macApp" "$work/old-install" ;;
+        unrelated) plutil -replace CFBundleIdentifier -string other.app "$macApp/Contents/Info.plist" ;;
+        linked)
+            mv "$macApp" "$work/linked-app"
+            ln -s "$work/linked-app" "$macApp" ;;
         unpushed) mode=--install ;;
         retry) git update-ref refs/remotes/origin/core HEAD; mode=--install ;;
     esac
@@ -139,6 +149,7 @@ for scenario in failing pluginTestFailure brokenIOS rejected check absent multip
         brokenIOS) expected=$tests; installed=previous ;;
         rejected) expected=$tests,push; installed=previous ;;
         check) expected=$tests,phone-build; installed=previous ;;
+        unrelated|linked) installed=previous ;;
         disconnected) expected+=,phone-build ;;
         ready|pluginFailure) expected+=,phone-build,install ;;
         disabled) expected=$tests,push,phone-build,install ;;
@@ -146,7 +157,7 @@ for scenario in failing pluginTestFailure brokenIOS rejected check absent multip
         retry) expected=$tests,plugin,phone-build,install ;;
     esac
     case $scenario in
-        failing|pluginTestFailure|pluginFailure|brokenIOS|rejected|unpushed) success=1 ;;
+        failing|pluginTestFailure|pluginFailure|brokenIOS|rejected|unpushed|unrelated|linked) success=1 ;;
         *) success=0 ;;
     esac
     if [[ $actions != "$expected" || $(cat "$version") != "$installed" || $((result != 0)) != $success ]]; then
@@ -155,6 +166,14 @@ for scenario in failing pluginTestFailure brokenIOS rejected check absent multip
         exit 1
     fi
     if [[ $actions != *,plugin* ]]; then [[ $(cat "$pluginRoot/bin/KeptMCP") == previous ]]; fi
+    [[ ! -e Apps/KeptMac/.build/Kept.app ]]
+    case $scenario in
+        unrelated) cp Apps/KeptMac/Bundle/Info.plist "$macApp/Contents/" ;;
+        linked)
+            [[ -L $macApp ]]
+            unlink "$macApp"
+            mv "$work/linked-app" "$macApp" ;;
+    esac
     echo "Passed $scenario"
 done
 
