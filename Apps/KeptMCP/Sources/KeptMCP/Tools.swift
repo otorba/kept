@@ -220,6 +220,15 @@ func keptServer(folder: @escaping @Sendable () throws -> URL) async -> Server {
     await report("get_practice_diagnostics", "Compare modes, typing and recognition, timing, spelling and confused terms.",
                  ["days": days, "limit": limit]) { stats, _ in stats.diagnostics() }
 
+    await report("generate_exercises", "Practice unresolved mistakes from active vocabulary. Ask one prompt at a time and withhold the answer until attempted. No grades are recorded.",
+                 ["days":days, "limit":limit]) { stats, _ in
+        ["since": .string(stats.report.start.ISO8601Format()), "exercises": .array(stats.exercises())]
+    }
+    await register("get_weekly_report", "Last seven study days, previous retention, current goals, forecast and suggested exercises.",
+                   properties: [:], readOnly: true) { vault, _ in
+        try Analytics(vault: vault, arguments: ["days":7, "limit":5]).weeklyReport()
+    }
+
     await register("create_set", "Create a new Kept set. Repeated titles are rejected. Duplicate fronts are skipped.",
                    properties: ["title": string, "kind": ["type":"string","enum":["vocabulary","general"]], "cards": cards,
                                 "allow_repeated_terms": repeats, "include_in_review": membership],

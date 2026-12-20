@@ -2,7 +2,7 @@ import Foundation
 import KeptCore
 import MCP
 
-private extension StudyReport.Performance {
+extension StudyReport.Performance {
     var value: Value {
         ["attempts": .int(attempts), "correct": .int(correct), "outcomes": .object(outcomes.mapValues(Value.int)),
          "timed": .int(timed), "mean_ms": timed == 0 ? .null : .double(totalMS / Double(timed))]

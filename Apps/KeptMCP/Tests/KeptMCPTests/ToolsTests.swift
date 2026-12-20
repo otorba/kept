@@ -27,7 +27,8 @@ struct ToolsTests {
             let tools = try await client.listTools().tools
             let reads: Set<String> = ["list_sets", "search_cards", "get_learning_summary", "get_weak_words",
                 "get_mastered_words", "get_card_history", "get_review_forecast", "get_study_activity",
-                "get_retention_stats", "get_practice_diagnostics", "find_similar_cards"]
+                "get_retention_stats", "get_practice_diagnostics", "find_similar_cards",
+                "generate_exercises", "get_weekly_report"]
             #expect(Set(tools.map(\.name)) == reads.union(["create_set", "add_cards", "update_card", "set_review_membership"]))
             #expect(Set(tools.filter { $0.annotations.readOnlyHint == true }.map(\.name)) == reads)
         }
@@ -216,6 +217,63 @@ struct ToolsTests {
             #expect(try vault.setNames().isEmpty)
         }
     }
+    @Test func exercisesUseUnresolvedVocabularyAndNeverGrade() async throws {
+        try await testVault { vault, client in
+            var cards = try CardImport.delimited("linger,stay\nbrief,short\nquiet,silent\nmiss,fail to hit\navoid,evade\npast,gone")
+            cards[0].example = "Please linger with us."
+            _ = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+            let now = Date.now - 1
+            let bank = QuestionBank(cards: cards)
+            let mix = bank.attempt(for: cards[1], response: "quiet", vocabulary: true, correct: false, mode: .test, prompt: .typing)
+            try vault.append([
+                .init(at: now - 14 * 86400, card: cards[5].id, kind: .review(.hard)),
+                .init(at: now, card: cards[0].id, kind: .review(.again)),
+                .practice(at: now, id: cards[1].id, attempt: mix),
+                .practice(at: now, id: cards[2].id, attempt: .init(mode: .write, prompt: .typing, outcome: .acceptedTypo)),
+                .init(at: now, card: cards[3].id, kind: .review(.hard)),
+                .init(at: now, card: cards[3].id, kind: .review(.good)),
+                .init(at: now, card: cards[4].id, kind: .review(.again)),
+                .init(at: now, card: cards[4].id, kind: .aside)
+            ])
+            let log = try Data(contentsOf: vault.ownLog)
+            let result = try await client.report("generate_exercises", ["days":7])
+            let rows = try #require(result["exercises"]?.arrayValue).compactMap(\.objectValue)
+            #expect(rows.count == 3)
+            #expect(rows.first { $0["answer"] == "linger" }?["prompt"] == "Please ______ with us.")
+            #expect(rows.first { $0["answer"] == "quiet" }?["kind"] == "spelling")
+            let pair = try #require(rows.first { $0["answer"] == "brief" })
+            #expect(Set(pair["choices"]?.arrayValue?.compactMap(\.stringValue) ?? []) == ["brief","quiet"])
+            #expect(try await client.report("generate_exercises", ["limit":1])["exercises"]?.arrayValue?.count == 1)
+            #expect(try Data(contentsOf: vault.ownLog) == log)
+        }
+    }
+
+    @Test func weeklyReportUsesSevenStudyDaysAndGroundedAdvice() async throws {
+        try await testVault { vault, client in
+            let empty = try await client.report("get_weekly_report")
+            #expect(empty["retention"]?.objectValue?["current"]?.objectValue?["rate"] == .null)
+            #expect(empty["exercises"]?.arrayValue?.isEmpty == true)
+            let cards = try CardImport.delimited("linger,stay")
+            _ = try vault.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+            var goals = ReviewSettings()
+            goals.weeklyDayGoal = 4
+            try vault.saveSettings(goals, replacing: ReviewSettings())
+            let now = Date.now - 2
+            let phone = try Vault(opening: vault.root, device: DeviceID("phone")!)
+            try phone.append(.init(at: now - 8 * 86400, card: cards[0].id, kind: .review(.good)))
+            try vault.append(.card(at: now, id: cards[0].id, kind: .review(.again),
+                                   attempt: .init(mode: .review, prompt: .typing, outcome: .wrong)))
+            let report = try await client.report("get_weekly_report")
+            #expect(report["activity"]?.objectValue?["days"]?.arrayValue?.count == 7)
+            #expect(report["activity"]?.objectValue?["reviews"] == 1)
+            #expect(report["retention"]?.objectValue?["current"]?.objectValue?["rate"]?.numberValue == 0)
+            #expect(report["production"]?.objectValue?["attempts"] == 1)
+            #expect(report["goals"]?.objectValue?["weekly_active_days"] == 4)
+            #expect(report["recommendation"]?.stringValue?.contains("linger") == true)
+            #expect(report["exercises"]?.arrayValue?.first?.objectValue?["kind"] == "recall")
+        }
+    }
+
     @Test func reportsUseRealSchedulesAndDoNotWrite() async throws {
         try await testVault { vault, client in
             let cards = try CardImport.delimited("linger,stay\nbrief,short\nunused,aside\nfuture,new")
