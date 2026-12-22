@@ -50,6 +50,13 @@ import Testing
         #expect(test.first?.accepts("") == false)
     }
 
+    @Test func trueFalseNeedsAnotherDefinition() throws {
+        #expect(QuestionBank(cards: [term]).trueFalse(for: term, vocabulary: true) == nil)
+        let bank = QuestionBank(cards: [term, Card(id: card("y"), front: "ramp up", back: "increase")])
+        let question = try #require(bank.trueFalse(for: term, vocabulary: true))
+        #expect(question.accepts(question.answer))
+    }
+
     @Test func mixedQuestionsUseEachCardOnce() {
         let cards = (0..<12).map { Card(id: card("c\($0)"), front: "term\($0)", back: "d\($0)", example: "A term\($0).") }
         let bank = QuestionBank(cards: cards)

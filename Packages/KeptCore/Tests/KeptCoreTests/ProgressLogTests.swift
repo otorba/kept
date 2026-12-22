@@ -482,4 +482,18 @@ func device(_ id: String) -> DeviceID { DeviceID(id)! }
         #expect(!names.contains("kept-2026-03-01"))
         _ = try Vault(opening: vault.backupsFolder.appending(path: "kept-2026-03-15"), device: vault.device)
     }
+
+    @Test func studyQueuePutsDueThenMissedThenNewCardsFirst() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let cards = ["later", "new", "missed", "overdue", "due"].map { Card(id: card($0), front: $0, back: $0) }
+        func event(_ id: String, _ kind: ProgressEvent.Kind, _ days: Double) -> LoggedEvent {
+            LoggedEvent(device: DeviceID("mac")!, event: .init(at: now - days * 86400, card: card(id), kind: kind))
+        }
+        let progress = StudyProgress(events: [
+            event("overdue", .review(.easy), 100), event("due", .review(.easy), 60),
+            event("later", .review(.easy), 1), event("missed", .review(.easy), 0.6), event("missed", .review(.hard), 0.5)
+        ], scheduler: ReviewSettings().scheduler)
+        #expect(progress.studyQueue(from: cards, at: now).map(\.front) == ["overdue", "due", "missed", "new", "later"])
+        #expect(progress.studyQueue(from: cards, at: now, limit: 2).map(\.front) == ["overdue", "due"])
+    }
 }

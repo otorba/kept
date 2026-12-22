@@ -150,6 +150,28 @@ public struct StudyProgress: Sendable {
         }
     }
 
+    /// One Study session. Due cards come first, then unresolved misses, new cards and the next ones due.
+    public func studyQueue(from cards: [Card], at now: Date, limit: Int = 20) -> [Card] {
+        let ranked = cards.enumerated().map { index, card in
+            let rank: (tier: Int, order: Double)
+            let schedule = schedules[card.id]
+            if aside.needsCheck(card.id, at: now) {
+                rank = (0, 0)
+            } else if let schedule, schedule.due <= now {
+                rank = (0, schedule.due.timeIntervalSince(now))
+            } else if let issue = difficulties[card.id] {
+                rank = (1, -Double(issue.misses))
+            } else if let schedule {
+                rank = (3, schedule.due.timeIntervalSince(now))
+            } else {
+                rank = (2, 0)
+            }
+            return (tier: rank.tier, order: rank.order, index: index, card: card)
+        }
+        return ranked.sorted { ($0.tier, $0.order, $0.index) < ($1.tier, $1.order, $1.index) }
+            .prefix(limit).map(\.card)
+    }
+
     public func plan(entries: [Vault.Entry], settings: ReviewSettings, at now: Date,
                      calendar: Calendar = .current) -> ReviewPlan {
         let today = calendar.studyDay(containing: now)

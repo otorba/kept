@@ -163,6 +163,11 @@ public struct QuestionBank: Sendable {
         return others.isEmpty ? [] : ([card.front] + others.map(\.front)).shuffled()
     }
 
+    public func trueFalse(for card: Card, vocabulary: Bool) -> TestQuestion? {
+        guard let other = alternatives(for: card).first else { return nil }
+        return TestQuestion(card: card, kind: .trueFalse(Bool.random() ? card.back : other.back), vocabulary: vocabulary)
+    }
+
     public func test(cards: [Card], vocabulary: Bool) -> [TestQuestion] {
         cards.shuffled().prefix(10).enumerated().map { index, card in
             let kind: TestQuestion.Kind
@@ -171,11 +176,8 @@ public struct QuestionBank: Sendable {
                 let options = choices(for: card)
                 kind = options.isEmpty ? .written : .choice(options)
             case 1:
-                if let other = alternatives(for: card).first {
-                    kind = .trueFalse(Bool.random() ? card.back : other.back)
-                } else {
-                    kind = .written
-                }
+                if let question = trueFalse(for: card, vocabulary: vocabulary) { return question }
+                kind = .written
             case 3 where vocabulary:
                 kind = card.missingTerm(startingAt: Int.random(in: 0...card.examples.count)).map(TestQuestion.Kind.example) ?? .written
             default:
@@ -195,6 +197,12 @@ public struct TestQuestion: Identifiable, Sendable {
     public let kind: Kind
     public let vocabulary: Bool
     public var id: CardID { card.id }
+
+    /// The sentence to judge in a true or false question.
+    public var claim: String? {
+        guard case .trueFalse(let definition) = kind else { return nil }
+        return "“\(card.front)” means “\(definition)”."
+    }
 
     public var answer: String {
         if case .trueFalse(let definition) = kind { return card.back == definition ? "True" : "False" }
