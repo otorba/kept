@@ -27,9 +27,11 @@ final class KeptUITests: XCTestCase {
         app.launchEnvironment["KEPT_UI_SESSION"] = sessionID
         #if os(macOS)
         app.launchEnvironment["KEPT_UI_APPEARANCE"] = dark ? "dark" : "light"
+        app.launchArguments = []
         #else
         app.launchArguments = ["-appearance", dark ? "2" : "1"]
         #endif
+        app.launchArguments += ["-speaksAnswers", "NO", "-playsSounds", "NO"]
         app.launch()
     }
 
@@ -313,6 +315,68 @@ final class KeptUITests: XCTestCase {
         }
     }
 
+    /// Space on Mac, the button on iPhone.
+    private func proceed(_ title: String) {
+        XCTAssertTrue(button(title).waitForExistence(timeout: 4), app.debugDescription)
+        #if os(macOS)
+        app.typeKey(.space, modifierFlags: [])
+        #else
+        press(button(title))
+        #endif
+    }
+
+    func testStudyMixesQuestionsAndCelebrates() {
+        for dark in [false, true] {
+            launch(dark: dark, count: 2)
+            press(button("Phrasal verbs"))
+            press(app.buttons["mode.Study"])
+            proceed("Next word")
+            proceed("Start practice")
+            XCTAssertTrue(app.staticTexts["1 of 2"].exists || app.staticTexts["Round 1"].exists)
+            for step in 0..<12 {
+                if button("I do not know").exists {
+                    let field = app.textFields.firstMatch
+                    press(field)
+                    field.typeText("typo")
+                    press(button("Check"))
+                    capture("Study recall \(step)")
+                    press(button("I was correct"))
+                } else if button("True").exists {
+                    capture("Study true or false \(step)")
+                    let truths = ["“ramp up” means “to increase", "“roll out” means “to release"]
+                    let isTrue = truths.contains { text(containing: $0).exists }
+                    press(button(isTrue ? "True" : "False"))
+                    XCTAssertFalse(button("I was correct").exists)
+                    proceed("Continue")
+                } else if button("ramp up").exists {
+                    press(button(text(containing: "to increase").exists ? "ramp up" : "roll out"))
+                    proceed("Continue")
+                } else { break }
+            }
+            XCTAssertTrue(button("Edit set").waitForExistence(timeout: 4), app.debugDescription)
+            capture("Session complete")
+            openSounds()
+            capture("Sound settings")
+            app.terminate()
+        }
+    }
+
+    private func text(containing part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", part, part)).firstMatch
+    }
+
+    private func openSounds() {
+        #if os(macOS)
+        app.typeKey(",", modifierFlags: .command)
+        let toggle = app.staticTexts.matching(NSPredicate(format: "value == %@", "Say the word after each answer")).firstMatch
+        #else
+        press(button("Library"))
+        press(button("Settings"))
+        let toggle = app.switches["Say the word after each answer"]
+        #endif
+        XCTAssertTrue(toggle.waitForExistence(timeout: 4), app.debugDescription)
+    }
+
     func testRepeatedTermNeedsConfirmation() {
         launch(dark: false, count: 1)
         press(button("New set"))
@@ -328,6 +392,8 @@ final class KeptUITests: XCTestCase {
         press(app.buttons["Save anyway"])
         XCTAssertTrue(button("Edit set").waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["Second set"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(
+            format: "label CONTAINS 'due today' OR value CONTAINS 'due today'")).firstMatch.exists)
         app.terminate()
     }
 
@@ -447,9 +513,9 @@ final class KeptUITests: XCTestCase {
             press(button("I do not know"))
             capture("Feedback")
             #if os(iOS)
-            XCTAssertEqual(button("Continue").frame.minY, button("I was right").frame.minY, accuracy: 1)
+            XCTAssertEqual(button("Continue").frame.minY, button("I was correct").frame.minY, accuracy: 1)
             #endif
-            press(button("I was right"))
+            press(button("I was correct"))
             XCTAssertTrue(app.staticTexts["2 of 6"].waitForExistence(timeout: 3))
             press(button("End session"))
             press(button("Test"))

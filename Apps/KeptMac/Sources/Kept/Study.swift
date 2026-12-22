@@ -10,14 +10,18 @@ extension Duration {
 }
 
 enum StudyMode: String, CaseIterable {
-    case flashcards = "Flashcards", learn = "Learn", write = "Write", match = "Match", test = "Test"
+    case study = "Study", flashcards = "Flashcards", learn = "Learn", write = "Write", match = "Match", test = "Test"
 
     case spelling = "Spelling", focus = "Focus practice"
 
     var practiceOnly: Bool { self == .focus || self == .spelling }
 
+    /// Study and Learn introduce new words, then lead from recognition to recall.
+    var staged: Bool { self == .study || self == .learn }
+
     var details: (icon: String, description: String) {
         switch self {
+        case .study: ("sparkles", "Mixed questions that adapt to how well you know each card")
         case .flashcards: ("rectangle.on.rectangle", "Flip the card and grade yourself")
         case .learn: ("graduationcap", "Rounds that go from choice to typing")
         case .write: ("pencil", "Type each answer from memory")
@@ -47,6 +51,8 @@ final class Practice {
     private static let groupSize = 5
     private(set) var introductions: ArraySlice<Card> = []
     private(set) var context: String?
+    private(set) var statement: TestQuestion?
+    private(set) var dictation = false
     private(set) var known = 0
     private(set) var round = 1
     private(set) var options: [String] = []
@@ -72,6 +78,8 @@ final class Practice {
                 return first == second ? a.id < b.id : first > second
             }
             queue = mode == .focus ? Array(ranked.prefix(10)) : ranked
+        } else if mode == .study {
+            queue = library.progress.studyQueue(from: cards, at: .now)
         } else { queue = cards }
         self.init(library: library, cards: queue, title: entry.set.title,
                   vocabulary: entry.set.kind == .vocabulary, mode: mode, optionsFrom: cards)
@@ -98,17 +106,19 @@ final class Practice {
     var typingCount: Int { typing.count }
     var choiceCount: Int { cards.count - index + next.count - unseen - typingCount }
 
-    private func isVocabulary(_ card: Card) -> Bool {
+    func isVocabulary(_ card: Card) -> Bool {
         review?.vocabulary.contains(card.id) ?? vocabulary
     }
 
+    var spelling: Bool { mode == .spelling || dictation }
+
     var movesToTyping: Bool {
         guard let current else { return false }
-        return !options.isEmpty && (review == nil || isVocabulary(current))
+        return dictation || !options.isEmpty && (review == nil || isVocabulary(current))
     }
 
     var hint: Character? {
-        guard let current, options.isEmpty, response == nil,
+        guard let current, options.isEmpty, !dictation, response == nil,
               misses[current.id, default: 0] >= 2,
               let initial = current.front.first, initial.isLetter,
               current.front.dropFirst().contains(where: \.isLetter) else { return nil }
@@ -125,8 +135,10 @@ final class Practice {
         correct = false
         context = nil
         contrast = nil
+        statement = nil
+        dictation = false
         options = []
-        if mode == .learn, round == 1, index.isMultiple(of: Self.groupSize) {
+        if mode.staged, round == 1, index.isMultiple(of: Self.groupSize) {
             let now = Date.now
             introductions = cards[index...].prefix(Self.groupSize).filter { card in
                 isVocabulary(card) && library.schedules[card.id] == nil
@@ -139,29 +151,42 @@ final class Practice {
 
     private func prepareQuestion() {
         started = .now
-        guard let current, mode == .learn || mode == .focus, !typing.contains(current.id) else {
+        guard let current, mode.staged || mode == .focus else { return }
+        let word = isVocabulary(current)
+        if typing.contains(current.id) {
+            // Vary the first recall. After a miss, ask from the definition.
+            if mode == .study, word, misses[current.id] == nil, Bool.random() { hideTerm(in: current) }
             return
         }
-        let word = isVocabulary(current)
         let level = library.schedules[current.id]?.level
         let strong = level == .familiar || level == .mastered
         let returning = word && library.aside.needsCheck(current.id, at: .now)
+        let issues = word ? library.progress.difficulties[current.id] : nil
         if !returning {
-            if word && (!strong || mode == .focus), let issues = library.progress.difficulties[current.id],
+            if !strong || mode == .focus, let issues,
                let pair = issues.confusions.filter({ byID[$0.key] != nil && $0.value >= (mode == .focus ? 1 : 2) })
                     .max(by: { $0.value == $1.value ? $0.key > $1.key : $0.value < $1.value }),
                let other = byID[pair.key], let choices = bank.contrast(for: current, with: other) {
                 contrast = other
                 options = choices
-            } else if strong && (word || review != nil) {
-                if mode == .learn && word && level == .mastered {
-                    context = current.missingTerm(startingAt: Int.random(in: 0...current.examples.count))
+            } else if mode == .study, let issues, issues.spelling > 0 {
+                dictation = true
+            } else if strong && (word || review != nil || mode == .study) {
+                if word, mode.staged, level == .mastered || (mode == .study && Bool.random()) {
+                    hideTerm(in: current)
                 }
-            } else if mode == .learn {
+            } else if mode == .study, Bool.random(), let question = bank.trueFalse(for: current, vocabulary: word) {
+                statement = question
+                options = ["True", "False"]
+            } else if mode.staged {
                 options = bank.choices(for: current)
             }
         }
-        if options.isEmpty { typing.insert(current.id) }
+        if options.isEmpty && !dictation { typing.insert(current.id) }
+    }
+
+    private func hideTerm(in card: Card) {
+        context = card.missingTerm(startingAt: Int.random(in: 0...card.examples.count))
     }
 
     func check(_ text: String) {
@@ -170,11 +195,13 @@ final class Practice {
         usedHint = hint != nil
         answeredAt = .now
         response = text
-        if mode == .spelling {
+        if spelling {
             correct = Card.normalized(text) == Card.normalized(current.spokenTerm)
             return
         }
-        if !options.isEmpty {
+        if let statement {
+            correct = statement.accepts(text)
+        } else if !options.isEmpty {
             correct = current.front == text
         } else if mode == .write && review == nil {
             correct = bank.acceptsWrite(text, for: current, vocabulary: isVocabulary(current))
@@ -188,9 +215,9 @@ final class Practice {
         saving = true
         defer { saving = false }
         let passed = correct || override
-        // A vocabulary choice can reveal a miss, but only typing can earn Good.
-        let needsRecall = passed && movesToTyping
-        let adaptive = (mode == .learn || mode == .focus) && isVocabulary(current)
+        // A choice can reveal a miss, but only recall can earn Good. Dictation gives the term away either way.
+        let needsRecall = movesToTyping && (passed || dictation)
+        let adaptive = mode == .study || ((mode == .learn || mode == .focus) && isVocabulary(current))
         let shouldGrade = !mode.practiceOnly && (adaptive ? !needsRecall && misses[current.id] == nil : round == 1)
         let event: ProgressEvent
         if setAside {
@@ -199,12 +226,13 @@ final class Practice {
             let source: StudyAttempt.Mode = switch mode {
             case .focus: .focus
             case .spelling: .spelling
-            case .learn: .learn
+            case .study where dictation: .spelling
+            case .study, .learn: .learn
             default: .write
             }
             let attempt = bank.attempt(for: current, response: response, vocabulary: isVocabulary(current),
                                        correct: correct, mode: review != nil ? .review : source,
-                                       prompt: !options.isEmpty ? .choice : context == nil ? .typing : .cloze,
+                                       prompt: statement != nil ? .trueFalse : !options.isEmpty ? .choice : context == nil ? .typing : .cloze,
                                        ms: answerMS, overridden: override && !correct,
                                        retry: misses[current.id] != nil || (round > 1 && !adaptive), hint: usedHint)
             event = shouldGrade
@@ -221,8 +249,8 @@ final class Practice {
             known += 1
             typing.remove(current.id)
         } else {
-            if adaptive && !passed { misses[current.id, default: 0] += 1 }
-            if passed { typing.insert(current.id) }
+            if adaptive && !passed && !dictation { misses[current.id, default: 0] += 1 }
+            if needsRecall { typing.insert(current.id) }
             next.append(current)
         }
         index += 1
@@ -269,11 +297,13 @@ final class MatchRound {
         try await library.record(attempts + [.match(at: .now, set: set, ms: result)])
     }
 
-    func pick(_ tile: Tile) {
-        guard !matched.contains(tile.card.id) else { return }
-        guard let first = selected else { selected = tile; return }
+    /// Whether the tile completed a right or wrong pair. Nil when it only changed the selection.
+    @discardableResult
+    func pick(_ tile: Tile) -> Bool? {
+        guard !matched.contains(tile.card.id) else { return nil }
+        guard let first = selected else { selected = tile; return nil }
         selected = nil
-        if first.id == tile.id { return }
+        if first.id == tile.id { return nil }
         let correct = first.card.id == tile.card.id
         let attempt = StudyAttempt(mode: .match, prompt: .pair, outcome: correct ? .correct : .wrong,
                                    confusedWith: correct || first.front == tile.front ? nil : tile.card.id)
@@ -285,5 +315,6 @@ final class MatchRound {
             penalty += 1
             selected = tile
         }
+        return correct
     }
 }

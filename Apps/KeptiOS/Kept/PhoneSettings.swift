@@ -28,6 +28,7 @@ struct PhoneSettings: View {
                     Button("Open another vault", systemImage: "folder", action: close)
                     Button(action: showImport) { Label("Import JSON or text", systemImage: "square.and.arrow.down") }
                 }
+                SoundSettings()
                 Section("Appearance") {
                     Picker("Theme", selection: $appearance) {
                         Text("Same as the iPhone").tag(0)

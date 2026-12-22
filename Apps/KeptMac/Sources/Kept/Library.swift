@@ -281,6 +281,8 @@ final class Library {
 }
 
 extension Vault.Entry {
+    var vocabulary: Set<CardID> { self.set.kind == .vocabulary ? Set(self.set.cards.lazy.map(\.id)) : [] }
+
     func matches(_ text: String) -> Bool {
         text.isEmpty || set.title.localizedStandardContains(text) || set.cards.contains { card in
             card.containsText { $0.localizedStandardContains(text) }

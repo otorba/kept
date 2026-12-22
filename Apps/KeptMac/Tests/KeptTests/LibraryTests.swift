@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import KeptCore
 import Testing
@@ -530,6 +531,79 @@ import UserNotifications
         #expect(attempts.last?.retry == true)
         #expect(attempts.suffix(3).map(\.outcome) == [.overridden, .blank, .correct])
         #expect(attempts.allSatisfy { $0.ms != nil })
+    }
+
+    /// Study picks formats at random, so repeat it enough to see each one.
+    @Test(arguments: SetKind.allCases)
+    func studyLeadsEachNewCardFromRecognitionToOneGoodGrade(kind: SetKind) async throws {
+        var prompts = Set<StudyAttempt.Prompt>()
+        for _ in 0..<12 {
+            let library = try await makeLibrary()
+            let cards = ["one", "two", "three", "four"].enumerated().map { index, term in
+                Card(id: .random(), front: term, back: "\(index)", example: "We have \(term) here.")
+            }
+            let entry = try await library.save(CardSet(title: "Words", kind: kind, cards: cards), replacing: nil)
+            let session = Practice(library: library, entry: entry, mode: .study)
+            #expect(session.introductions.count == (kind == .vocabulary ? 4 : 0))
+            while !session.introductions.isEmpty { session.nextWord() }
+            while let card = session.current {
+                #expect(session.movesToTyping == (session.round == 1))
+                session.check(session.statement?.answer ?? card.front)
+                #expect(session.correct)
+                try await session.advance()
+            }
+            let events = try library.vault.readProgress().map(\.event)
+            #expect(events.compactMap(\.kind) == Array(repeating: .review(.good), count: 4))
+            #expect(events.count == 8)
+            prompts.formUnion(events.compactMap(\.attempt?.prompt))
+        }
+        #expect(prompts == (kind == .vocabulary ? [.choice, .trueFalse, .typing, .cloze] : [.choice, .trueFalse, .typing]))
+    }
+
+    @Test func studyDictatesMisspelledWordsWithoutGradingThem() async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("linger,stay\nother,different")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let write = Practice(library: library, entry: entry, mode: .write)
+        write.check("lingre")
+        try await write.advance()
+        let session = Practice(library: library, cards: [cards[0]], title: "Words", vocabulary: true, mode: .study)
+        #expect(session.dictation)
+        #expect(session.options.isEmpty)
+        session.check("lingar")
+        #expect(!session.correct)
+        try await session.advance()
+        #expect(!session.dictation)
+        #expect(session.hint == nil)
+        session.check("linger")
+        try await session.advance()
+        #expect(session.current == nil)
+        let events = try library.vault.readProgress().map(\.event)
+        #expect(events.map(\.attempt?.mode) == [.write, .spelling, .learn])
+        #expect(events.compactMap(\.kind) == [.review(.good), .review(.good)])
+        #expect(library.progress.difficulties[cards[0].id] == nil)
+    }
+
+    @Test(arguments: [StudyMode.learn, .study])
+    func overridingATypedMissGivesGood(mode: StudyMode) async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited("one,1")
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let session = Practice(library: library, entry: entry, mode: mode)
+        session.nextWord()
+        session.check("won")
+        #expect(!session.correct)
+        try await session.advance(override: true)
+        #expect(session.current == nil)
+        let event = try #require(library.vault.readProgress().first?.event)
+        #expect(event.kind == .review(.good))
+        #expect(event.attempt?.outcome == .overridden)
+    }
+
+    @Test func soundCuesArePlayable() throws {
+        let wave = StudyAudio.wave([(440, 0), (660, 0.1)])
+        let player = try AVAudioPlayer(data: wave)
+        #expect(abs(player.duration - 0.55) < 0.01)
     }
 
     @Test func spellingDiagnosticsKeepPrivateInputOutOfLogs() async throws {

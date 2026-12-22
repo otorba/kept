@@ -8,6 +8,13 @@ extension View {
         return background(fill, in: shape).overlay(shape.strokeBorder(border))
     }
 
+    /// Space repeats a button that already has the default Return shortcut.
+    func advancesOnSpace(_ action: @escaping () -> Void) -> some View {
+        background {
+            Button("", action: action).keyboardShortcut(.space, modifiers: []).opacity(0).accessibilityHidden(true)
+        }
+    }
+
     func header() -> some View {
         padding(.horizontal, compact ? 16 : 32).frame(height: 52)
             .overlay(alignment: .bottom) { if !compact { Palette.border.frame(height: 1) } }

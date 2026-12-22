@@ -20,27 +20,47 @@ struct LibraryView: View {
     @State private var searching = false
     @State private var maintenanceError: String?
     @State private var refreshError: String?
+    @State private var celebration: Date?
 
     var body: some View {
+        screen
+            .overlay { if let celebration { Celebration(start: celebration) } }
+            .task(id: celebration) {
+                guard celebration != nil else { return }
+                try? await Task.sleep(for: .seconds(Celebration.duration))
+                if !Task.isCancelled { celebration = nil }
+            }
+    }
+
+    private func celebrate() {
+        StudyAudio.shared.play(.complete)
+        celebration = .now
+    }
+
+    @ViewBuilder private var screen: some View {
         switch session {
         case .sort(let sort): SortView(session: sort) { session = nil }
         case .summary(let report):
             SummaryView(summary: report, after: library.reviewPlan().stats, done: { session = nil }) {
-                session = .cards(Flashcards(library: library, title: "Review", cards: report.missed))
+                session = .cards(Flashcards(library: library, title: "Review", cards: report.missed,
+                                            vocabulary: report.vocabulary))
             }
         case .cards(let cards):
             FlashcardsView(session: cards) {
+                if cards.current == nil { celebrate() }
                 session = cards.current == nil ? cards.review.map(Session.summary) : nil
             }
         case .practice(let practice):
             PracticeView(session: practice) {
+                if practice.current == nil { celebrate() }
                 session = practice.current == nil ? practice.review.map(Session.summary) : nil
             }
-        case .match(let entry): MatchView(library: library, entry: entry) { session = nil }
+        case .match(let entry): MatchView(library: library, entry: entry, completed: celebrate) { session = nil }
         case .test(let entry):
             TestView(library: library, title: entry.set.title, cards: library.activeCards(in: entry),
-                     vocabulary: entry.set.kind == .vocabulary, finish: { session = nil }) { missed in
-                session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed))
+                     vocabulary: entry.set.kind == .vocabulary, completed: celebrate, finish: { session = nil }) { missed in
+                session = .cards(Flashcards(library: library, title: entry.set.title, cards: missed,
+                                            vocabulary: entry.vocabulary))
             }
         case nil:
             let browsing = !editing && !editingReview && (page == .library || page == .review || page == .statistics)
@@ -90,7 +110,8 @@ struct LibraryView: View {
         let report = ReviewSummary(plan: plan, entries: library.entries)
         switch library.settings.questions {
         case .flashcards:
-            session = .cards(Flashcards(library: library, title: "Review", cards: plan.cards, review: report))
+            session = .cards(Flashcards(library: library, title: "Review", cards: plan.cards,
+                                        vocabulary: report.vocabulary, review: report))
         case .typing, .automatic:
             let mode: StudyMode = library.settings.questions == .typing ? .write : .learn
             session = .practice(Practice(library: library, cards: plan.cards, title: "Review",
@@ -122,6 +143,15 @@ struct LibraryView: View {
             Palette.border.frame(width: 1)
             content(groups, plan: plan)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay(alignment: .top) {
+                    // Centered in the title bar strip, level with the window buttons.
+                    HStack(spacing: 6) {
+                        KeptMark(size: 18)
+                        Text("Kept").bold()
+                    }
+                    .frame(height: 32).frame(maxHeight: .infinity, alignment: .top)
+                    .ignoresSafeArea(edges: .top).allowsHitTesting(false)
+                }
         }
         .background(Palette.window.ignoresSafeArea())
         #endif
@@ -159,7 +189,7 @@ struct LibraryView: View {
             SetView(library: library, entry: selection, due: plan.counts[selection.id, default: 0], back: { self.selection = nil }, study: { mode in
                 switch mode {
                 case .flashcards: session = .cards(Flashcards(library: library, entry: selection))
-                case .learn, .write, .spelling, .focus: session = .practice(Practice(library: library, entry: selection, mode: mode))
+                case .study, .learn, .write, .spelling, .focus: session = .practice(Practice(library: library, entry: selection, mode: mode))
                 case .test: session = .test(selection)
                 case .match: session = .match(selection)
                 }
@@ -176,12 +206,6 @@ struct LibraryView: View {
     #if os(macOS)
     private func sidebar(_ groups: [SetKind: [Vault.Entry]], plan: ReviewPlan) -> some View {
         VStack(spacing: 18) {
-            HStack(spacing: 6) {
-                Spacer()
-                KeptMark(size: 18)
-                Text("Kept").bold()
-            }
-            .frame(height: 52).padding(.horizontal, 8)
             Button { selection = nil; page = .vault } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "folder").foregroundStyle(Palette.accentText)
@@ -217,7 +241,8 @@ struct LibraryView: View {
                 sidebarButton("Vault", entry: nil, page: .vault)
             }
         }
-        .padding(.horizontal, 12).padding(.bottom, 20)
+        // Start below the content header. A click on End session must not land on the vault button.
+        .padding(.horizontal, 12).padding(.top, 52).padding(.bottom, 20)
         .frame(width: 232)
         .background(Palette.sidebar.ignoresSafeArea())
     }

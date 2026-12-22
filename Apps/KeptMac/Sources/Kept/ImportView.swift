@@ -25,7 +25,7 @@ struct ImportView: View {
     @State private var cards: [Card] = []
     @State private var skipped: [String: Int] = [:]
     @State private var picking = false
-    @State private var include = false
+    @State private var include = true
     @State private var sort = true
     @State private var busy = false
     @State private var saved: Vault.Entry?

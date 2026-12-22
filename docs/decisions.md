@@ -20,6 +20,11 @@
 | 2026-12-19 | Introduce new words and adapt Learn and automatic Review to vocabulary level. Require typed recall for Good. | Choosing the right word can mask a later recall miss. Keep FSRS, general cards and explicit study formats unchanged. |
 | 2026-12-19 | Remember the open vault on each device. Choosing another vault clears the bookmark. | Mac and iPhone may reach the same folder through different providers and paths. |
 | 2026-12-19 | Save a snapshot before removing a set. Restore backups into a separate vault. | Preserve work done since the backup and avoid overwriting another device's progress log. |
+| 2026-12-22 | Add Study, a mixed session of up to 20 cards, above the single modes. It picks a random format among those that fit the card's level and recent mistakes. | Owner feedback. Pure chance would ask for recall of unseen words and give hints on known ones. Flashcards needs self-grading and Match needs a group, so both stay separate. |
+| 2026-12-22 | "I was correct" follows every typed miss. | Owner feedback. A wrong choice leaves no answer to defend. |
+| 2026-12-22 | New and imported sets start in Review. Existing sets and sets made in chat keep their behavior. | Owner feedback was about the checkbox. |
+| 2026-12-22 | Answer sounds and spoken terms are on by default, with a switch for each per device. Tones are synthesized. | Owner feedback. Sound is a device preference, like the theme. |
+| 2026-12-22 | On Mac the Kept mark is centered in the title bar over the content. The artboards show it in the sidebar. | Owner feedback. |
 
 ## Open: ask the owner before building
 

@@ -32,8 +32,24 @@ the fuzz is seeded from the card id and the event's `at`.
 | Flashcards | the grade the user taps |
 | Learn and automatic Review, vocabulary | A correct choice leads to typing without a grade. The first miss (choice or typing) gives Again. A correct typed answer with no prior miss gives Good. Retries never change this grade. Leaving after a correct choice alone leaves the schedule unchanged. |
 | Learn and automatic Review, general | The first answer to each card in a session gives Good if correct and Again otherwise. Later rounds are practice only. |
-| Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. "I was right" turns Again into Good before it is written. |
+| Study, both kinds | As Learn for vocabulary. Choice, true or false and dictation never give Good. Dictation never gives Again either. |
+| Write | the first answer to each card in a session: correct = Good, wrong or "I do not know" = Again. |
 | Match, Test, Focus practice, Spelling | Practice only. These attempts leave the schedule unchanged. |
+
+After a typed miss in any mode, "I was correct" accepts the answer before it is written, so Again becomes Good.
+
+Study takes up to 20 active cards from the set: due cards and six-month checks by due date, unresolved misses by
+count, new cards in file order, then the next due. It picks a random format that fits the card.
+
+| Card | First question | Recall |
+|---|---|---|
+| Unresolved spelling miss | dictation | definition or example |
+| New or Learning | choice or true/false | definition or example |
+| Familiar | none | definition or example |
+| Mastered | none | example when usable |
+
+Two mix-ups still show both words together. General cards have no example recall or dictation. Study writes
+`learn` attempts, and `spelling` for dictation, so older readers need no change.
 
 Vocabulary in Learn and automatic Review uses the existing levels on both devices.
 

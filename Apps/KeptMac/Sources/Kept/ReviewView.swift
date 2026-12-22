@@ -15,7 +15,7 @@ extension ReviewPlan {
 
     init(plan: ReviewPlan, entries: [Vault.Entry]) {
         before = plan.stats
-        vocabulary = Set(entries.lazy.filter { $0.set.kind == .vocabulary }.flatMap { $0.set.cards.lazy.map(\.id) })
+        vocabulary = entries.reduce(into: []) { $0.formUnion($1.vocabulary) }
     }
 
     func answered(_ card: Card, passed: Bool) {

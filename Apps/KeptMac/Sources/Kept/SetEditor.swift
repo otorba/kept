@@ -24,7 +24,7 @@ struct SetEditor: View {
     init(library: Library, original: Vault.Entry?, addCards: Bool, finish: @escaping (Vault.Entry?) -> Void) {
         self.library = library
         self.original = original
-        _include = State(initialValue: original.map { library.settings.included.contains($0.id) } ?? false)
+        _include = State(initialValue: original.map { library.settings.included.contains($0.id) } ?? true)
         self.addCards = addCards
         self.finish = finish
         var set = original?.set ?? CardSet(title: "", kind: .vocabulary, cards: [])

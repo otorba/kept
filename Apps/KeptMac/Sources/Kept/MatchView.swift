@@ -5,15 +5,17 @@ import SwiftUI
 struct MatchView: View {
     let library: Library
     let entry: Vault.Entry
+    let completed: () -> Void
     let finish: () -> Void
     @State private var round: MatchRound
     @State private var saving = false
     @State private var unsaved = false
     @State private var error: String?
 
-    init(library: Library, entry: Vault.Entry, finish: @escaping () -> Void) {
+    init(library: Library, entry: Vault.Entry, completed: @escaping () -> Void, finish: @escaping () -> Void) {
         self.library = library
         self.entry = entry
+        self.completed = completed
         self.finish = finish
         _round = State(initialValue: MatchRound(cards: library.activeCards(in: entry)))
     }
@@ -39,8 +41,9 @@ struct MatchView: View {
                             let done = round.matched.contains(tile.card.id)
                             let active = round.selected?.id == tile.id
                             Button {
-                                round.pick(tile)
+                                let correct = round.pick(tile)
                                 if round.result != nil { save() }
+                                else if let correct { StudyAudio.shared.play(correct ? .correct : .wrong) }
                             } label: {
                                 let shape = RoundedRectangle(cornerRadius: 18)
                                 VStack(spacing: 5) {
@@ -97,6 +100,7 @@ struct MatchView: View {
             do {
                 try await round.save(to: library, set: entry.id)
                 unsaved = false
+                completed()
             } catch {
                 unsaved = true
                 self.error = error.localizedDescription

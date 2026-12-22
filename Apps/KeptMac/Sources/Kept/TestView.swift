@@ -7,6 +7,7 @@ struct TestView: View {
     let title: String
     let cards: [Card]
     let vocabulary: Bool
+    let completed: () -> Void
     let finish: () -> Void
     let study: ([Card]) -> Void
     @State private var bank = QuestionBank(cards: [])
@@ -56,8 +57,10 @@ struct TestView: View {
         saving = true
         Task {
             defer { saving = false }
-            do { try await library.submitTest(bank, questions: questions, answers: answers) }
-            catch { self.error = error.localizedDescription }
+            do {
+                try await library.submitTest(bank, questions: questions, answers: answers)
+                completed()
+            } catch { self.error = error.localizedDescription }
             elapsed = duration
         }
     }
@@ -127,7 +130,7 @@ struct TestView: View {
         let item: (label: String, prompt: String, options: [String])
         switch question.kind {
         case .choice(let options): item = ("Choice", "Which term means “\(question.card.back)”?", options)
-        case .trueFalse(let definition): item = ("True or false", "“\(question.card.front)” means “\(definition)”.", ["True", "False"])
+        case .trueFalse: item = ("True or false", question.claim ?? "", ["True", "False"])
         case .written: item = ("Written", "Write the term for “\(question.card.back)”.", [])
         case .example(let example): item = ("Example", example, [])
         }

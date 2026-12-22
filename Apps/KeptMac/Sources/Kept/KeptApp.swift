@@ -14,5 +14,8 @@ struct KeptApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1240, height: 810)
+        Settings {
+            Form { SoundSettings() }.formStyle(.grouped).frame(width: 420).fixedSize()
+        }
     }
 }

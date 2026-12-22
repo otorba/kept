@@ -46,7 +46,7 @@ struct PracticeView: View {
                     Text("\(session.introductions.startIndex + 1) of \(session.introductions.endIndex)").monospacedDigit()
                 } else {
                     if compact && session.mode.practiceOnly { Text(session.mode.rawValue).bold() }
-                    Text(!compact && session.mode == .learn ? "Round \(session.round)" : session.progress).monospacedDigit()
+                    Text(!compact && session.mode.staged ? "Round \(session.round)" : session.progress).monospacedDigit()
                 }
             }
             ScrollView {
@@ -54,42 +54,44 @@ struct PracticeView: View {
                     introduction(word)
                 } else if let card = session.current {
                     VStack(spacing: 24) {
-                        if !compact && session.mode == .learn && session.review == nil {
+                        if !compact && session.mode.staged && session.review == nil {
                             HStack(spacing: compact ? 3 : 8) {
                                 stage("Not seen", count: session.unseen)
                                 Image(systemName: "chevron.right")
-                                stage("Choice", count: session.choiceCount, active: !session.options.isEmpty)
+                                stage(session.mode == .study ? "Warm-up" : "Choice", count: session.choiceCount, active: session.movesToTyping)
                                 Image(systemName: "chevron.right")
-                                stage("Typing", count: session.typingCount, active: session.options.isEmpty)
+                                stage(session.mode == .study ? "Recall" : "Typing", count: session.typingCount, active: !session.movesToTyping)
                                 Image(systemName: "chevron.right")
                                 stage("Known", count: session.known)
                             }
                             .foregroundStyle(Palette.textSecondary).font(compact ? .caption2 : .body)
                         }
                         VStack(alignment: .leading, spacing: 16) {
-                            if session.mode == .spelling {
+                            if session.spelling {
                                 HearWord(card: card, labelled: true)
                             } else if session.contrast != nil {
                                 Text("Choose between two words").fontWeight(.semibold).foregroundStyle(Palette.accentText)
-                            } else if compact && session.mode == .learn {
+                            } else if session.statement != nil {
+                                Text("True or false").fontWeight(.semibold).foregroundStyle(Palette.accentText)
+                            } else if compact && session.mode.staged {
                                 Text(session.title).font(.footnote.bold()).foregroundStyle(Palette.accentText)
                                     .padding(.horizontal, 10).padding(.vertical, 5)
                                     .background(Palette.accentSoft, in: Capsule())
                             } else if session.context == nil {
                                 Text("Definition").fontWeight(.semibold).foregroundStyle(Palette.textSecondary)
                             }
-                            Text(session.context ?? card.back).font(.system(size: compact ? 28 : 30, weight: .semibold))
+                            Text(session.statement?.claim ?? session.context ?? card.back).font(.system(size: compact ? 28 : 30, weight: .semibold))
                             if session.context != nil {
                                 Text(card.back).font(.headline)
                             }
-                            if session.mode == .spelling {
+                            if session.spelling {
                                 Text("Listen and type the exact term.").foregroundStyle(Palette.textSecondary)
                             } else if let hint = session.hint {
                                 Text("Starts with \(String(hint))").foregroundStyle(Palette.accentText)
                             } else if session.options.isEmpty {
                                 Text(session.context == nil ? "Type the term." : "Type the missing term.")
                                     .foregroundStyle(Palette.textSecondary)
-                            } else {
+                            } else if session.statement == nil {
                                 Text("Which term has this meaning?").foregroundStyle(Palette.textSecondary)
                             }
                         }
@@ -118,14 +120,19 @@ struct PracticeView: View {
                         }
                     }
                     .padding(.horizontal, compact ? 16 : 0)
-                    .frame(maxWidth: session.mode == .learn ? 760 : 680)
-                    .padding(.vertical, compact ? 18 : session.mode == .learn ? 32 : 88)
+                    .frame(maxWidth: session.mode.staged ? 760 : 680)
+                    .padding(.vertical, compact ? 18 : session.mode.staged ? 32 : 88)
                     .frame(maxWidth: .infinity)
                 }
             }
         }
         .background(Palette.inset.ignoresSafeArea())
         .disabled(session.saving).fileAlert($error)
+        .onChange(of: session.response) { _, response in
+            guard response != nil, let card = session.current else { return }
+            StudyAudio.shared.play(session.correct ? .correct : .wrong)
+            if session.isVocabulary(card) { StudyAudio.shared.speakAnswer(card) }
+        }
     }
 
     private func introduction(_ card: Card) -> some View {
@@ -147,6 +154,7 @@ struct PracticeView: View {
                     .frame(maxWidth: .infinity, minHeight: compact ? 54 : 44)
             }
             .buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+            .advancesOnSpace(session.nextWord)
         }
         .padding(.horizontal, compact ? 16 : 0).frame(maxWidth: 680)
         .padding(.vertical, compact ? 18 : 88).frame(maxWidth: .infinity)
@@ -162,7 +170,7 @@ struct PracticeView: View {
     private func answers(_ card: Card) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: compact ? 1 : 2), spacing: 12) {
             ForEach(session.options.enumerated(), id: \.offset) { index, text in
-                let right = session.response != nil && card.front == text
+                let right = session.response != nil && (session.statement?.answer ?? card.front) == text
                 let wrong = !right && session.response == text
                 Button { session.check(text) } label: {
                     HStack(spacing: 12) {
@@ -189,27 +197,30 @@ struct PracticeView: View {
                 }
                 HStack {
                     result(session.correct ? "Correct" : "Answer",
-                           text: session.mode == .spelling ? card.spokenTerm : card.front, right: true)
+                           text: session.spelling ? card.spokenTerm : card.front, right: true)
                     HearWord(card: card)
                 }
             }
+            if session.statement != nil { Text(card.back) }
             if let other = session.contrast {
                 Text("**\(other.front)** — \(other.back)").foregroundStyle(Palette.textSecondary)
             }
             VocabularyNotes(card: card)
             adaptiveStack {
-                if !session.correct { Text("The card comes back later in this session.") }
-                else if session.movesToTyping { Text("The card moves to Typing.") }
+                if session.dictation || (session.correct && session.movesToTyping) {
+                    Text(session.mode == .study ? "Next, recall it from memory." : "The card moves to Typing.")
+                } else if !session.correct { Text("The card comes back later in this session.") }
                 if !compact { Spacer() }
                 HStack(spacing: 12) {
-                    if session.mode == .write && !session.correct {
+                    if !session.correct && session.options.isEmpty {
                         Button { advance(override: true) } label: {
-                            Text("I was right").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
+                            Text("I was correct").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
                         }.buttonStyle(ActionStyle())
                     }
                     Button { advance() } label: {
                         Text("Continue").frame(maxWidth: compact ? .infinity : nil, minHeight: compact ? 54 : nil)
                     }.buttonStyle(ActionStyle(primary: true)).keyboardShortcut(.defaultAction)
+                        .advancesOnSpace { advance() }
                 }
             }
         }

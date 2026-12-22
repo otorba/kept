@@ -1,20 +1,6 @@
-import AVFoundation
 import KeptCore
 import KeptUI
 import SwiftUI
-
-@MainActor
-private final class Pronunciation {
-    static let shared = Pronunciation()
-    private let synthesizer = AVSpeechSynthesizer()
-
-    func speak(_ card: Card) {
-        synthesizer.stopSpeaking(at: .immediate)
-        let utterance = AVSpeechUtterance(string: card.spokenTerm)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        synthesizer.speak(utterance)
-    }
-}
 
 struct HearWord: View {
     let card: Card
@@ -22,7 +8,7 @@ struct HearWord: View {
 
     var body: some View {
         Button {
-            Pronunciation.shared.speak(card)
+            StudyAudio.shared.speak(card)
         } label: {
             HStack {
                 Image(systemName: "speaker.wave.2")

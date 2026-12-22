@@ -163,6 +163,18 @@ so Kept writes the last answer held for Undo.
 
 ## Study a set
 
+Choose **Study** for a mixed session of up to 20 cards. Due cards come first, then recent misses,
+new cards and the next ones due. Kept picks each question from what it knows about the card.
+
+- New and Learning cards start with a choice or a true or false question, then ask for the term from memory.
+- Familiar and Mastered cards go straight to recall, from the definition or a sentence with a gap.
+- A word you misspelled before starts with dictation. Two words you mixed up twice appear together.
+
+The other modes stay under **Choose one mode**. Press Space or Return to continue after an answer.
+If you typed a right answer that Kept did not accept, choose **I was correct**.
+Kept plays a sound for each answer and at the end of a session, and reads the vocabulary term aloud.
+Turn either off in **Kept → Settings** on Mac or **Settings → Sound** on iPhone. Each device keeps its own choice.
+
 Choose **Flashcards** for a single pass over active cards in file order. Click the card
 or press Space to reveal its answer. Use 1 for Again, 2 for Hard, 3 for Good or 4 for Easy.
 The interval shown uses the time the answer was revealed. Each grade goes straight to
@@ -179,8 +191,7 @@ the missing term in your saved example when possible, or type it from the defini
 A correct vocabulary choice alone leaves the schedule unchanged.
 Recall the word without a miss to earn Good. A miss at either stage earns Again,
 even if you get the retry right.
-General cards keep their first answer. **Write** lets you correct a grading
-mistake before continuing. **Match** records your best time. **Test** scores up to
+General cards keep their first answer. **Match** records your best time. **Test** scores up to
 ten questions. Match and Test leave the Review schedule unchanged.
 
 For small sets Kept offers fewer choices or pairs and switches to typing when
@@ -225,7 +236,7 @@ Cancel and reopen the editor after the vault refreshes.
 
 ## Daily Review
 
-Turn on **Include in Review** for a set or choose sets in **Review settings**.
+New and imported sets are in Review by default. Change **Include in Review** for a set or choose sets in **Review settings**.
 The default limits are 40 reviews and 10 new cards per study day, starting at
 4 a.m. local time. Short learning steps return when due. The default memory
 target is 90%. Shared settings and set membership are compressed in `vault.json`.

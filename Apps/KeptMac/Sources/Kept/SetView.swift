@@ -51,21 +51,8 @@ struct SetView: View {
                         Text("These cards stay in the set. They do not appear in study sessions or count as due.")
                             .foregroundStyle(Palette.textSecondary)
                     } else if stats.active > 0 {
-                        if compact {
-                            VStack(spacing: 0) {
-                                ForEach(modes, id: \.self) { mode in
-                                    if mode != .flashcards { Divider().padding(.leading, 16) }
-                                    modeButton(mode)
-                                }
-                            }.panel(radius: 18)
-                        } else {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Text("Study this set").fontWeight(.semibold)
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], spacing: 12) {
-                                    ForEach(modes, id: \.self) { mode in modeButton(mode) }
-                                }
-                            }
-                        }
+                        modeSection("Study this set", modes: [.study, .flashcards])
+                        modeSection("Choose one mode", modes: singleModes)
                     }
                     if compact { membership }
                     HStack {
@@ -112,8 +99,30 @@ struct SetView: View {
         .fileAlert($error)
     }
 
-    private var modes: [StudyMode] {
+    @ViewBuilder private func modeSection(_ title: String, modes: [StudyMode]) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+            Text(title).fontWeight(.semibold)
+            if compact {
+                VStack(spacing: 0) {
+                    ForEach(modes, id: \.self) { mode in
+                        if mode != modes.first { Divider().padding(.leading, 16) }
+                        modeButton(mode)
+                    }
+                }.panel(radius: 18)
+            } else {
+                // Two main modes share the row. The rest wrap.
+                let columns = modes.count == 2 ? Array(repeating: GridItem(.flexible(), spacing: 12), count: 2)
+                    : [GridItem(.adaptive(minimum: 170), spacing: 12)]
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(modes, id: \.self) { mode in modeButton(mode) }
+                }
+            }
+        }
+    }
+
+    private var singleModes: [StudyMode] {
         StudyMode.allCases.filter { mode in
+            if mode == .study || mode == .flashcards { return false }
             if !mode.practiceOnly { return true }
             guard entry.set.kind == .vocabulary else { return false }
             return mode == .spelling || entry.set.cards.contains {
@@ -132,7 +141,7 @@ struct SetView: View {
     }
 
     private func modeButton(_ mode: StudyMode) -> some View {
-        let primary = mode == .flashcards
+        let primary = mode == .study
         let layout = compact ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
         return Button { study(mode) } label: {
             layout {
@@ -157,6 +166,7 @@ struct SetView: View {
                    fill: compact ? .clear : primary ? Palette.accentSoft : Palette.surface)
             .contentShape(Rectangle())
         }
+        .accessibilityIdentifier("mode.\(mode.rawValue)")
     }
 
     private func updateMembership(_ enabled: Bool) {

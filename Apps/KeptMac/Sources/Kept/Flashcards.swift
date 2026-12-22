@@ -8,6 +8,7 @@ final class Flashcards {
     let title: String
     let total: Int
     let review: ReviewSummary?
+    private let vocabulary: Set<CardID>
     private var remaining: ArraySlice<Card>
     private var started = ContinuousClock.now
     private var firstRevealMS: Int?
@@ -15,18 +16,23 @@ final class Flashcards {
     private(set) var saving = false
 
     convenience init(library: Library, entry: Vault.Entry, now: Date = .now) {
-        self.init(library: library, title: entry.set.title, cards: library.activeCards(in: entry, at: now))
+        let cards = library.activeCards(in: entry, at: now)
+        self.init(library: library, title: entry.set.title, cards: cards, vocabulary: entry.vocabulary)
     }
 
-    init(library: Library, title: String, cards: [Card], review: ReviewSummary? = nil) {
+    init(library: Library, title: String, cards: [Card], vocabulary: Set<CardID>,
+         review: ReviewSummary? = nil) {
         self.library = library
         self.title = title
         self.review = review
+        self.vocabulary = vocabulary
         total = cards.count
         remaining = cards[...]
     }
 
     var current: Card? { remaining.first }
+    /// Only vocabulary terms are read aloud. The front of a general card can be the question.
+    var spoken: Card? { current.flatMap { vocabulary.contains($0.id) ? $0 : nil } }
     var position: Int { total - remaining.count + 1 }
 
     func flip(at now: Date = .now) {

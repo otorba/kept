@@ -71,6 +71,9 @@ struct FlashcardsView: View {
         }
         .background(Palette.inset.ignoresSafeArea())
         .disabled(session.saving)
+        .onChange(of: session.revealedAt) { _, revealed in
+            if revealed != nil, let card = session.spoken { StudyAudio.shared.speakAnswer(card) }
+        }
         .fileAlert($error)
     }
 
@@ -113,6 +116,7 @@ struct FlashcardsView: View {
             do {
                 try await session.answer(grade)
                 if session.current == nil { finish() }
+                else if let grade { StudyAudio.shared.play(grade == .again ? .wrong : .correct) }
             } catch {
                 self.error = "Could not save your progress. Check the vault folder and try again. \(error.localizedDescription)"
             }
