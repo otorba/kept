@@ -406,6 +406,13 @@ final class KeptUITests: XCTestCase {
             XCTAssertTrue(button("Study Vault").exists)
             XCTAssertGreaterThanOrEqual(button("Settings").frame.height, 44)
             XCTAssertLessThanOrEqual(button("Phrasal verbs").frame.height, 85)
+            #else
+            let mark = app.staticTexts.matching(NSPredicate(format: "value == 'Kept'")).firstMatch
+            let vault = button("Study Vault")
+            XCTAssertTrue(mark.exists)
+            XCTAssertGreaterThan(mark.frame.minY, vault.frame.maxY)
+            XCTAssertLessThan(mark.frame.maxY, button("Review").frame.minY)
+            XCTAssertLessThan(mark.frame.minX - vault.frame.minX, 40)
             #endif
             press(button("Phrasal verbs"))
             XCTAssertTrue(button("Flashcards").waitForExistence(timeout: 5), app.debugDescription)

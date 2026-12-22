@@ -24,7 +24,7 @@
 | 2026-12-22 | "I was correct" follows every typed miss. | Owner feedback. A wrong choice leaves no answer to defend. |
 | 2026-12-22 | New and imported sets start in Review. Existing sets and sets made in chat keep their behavior. | Owner feedback was about the checkbox. |
 | 2026-12-22 | Answer sounds and spoken terms are on by default, with a switch for each per device. Tones are synthesized. | Owner feedback. Sound is a device preference, like the theme. |
-| 2026-12-22 | On Mac the Kept mark is centered in the title bar over the content. The artboards show it in the sidebar. | Owner feedback. |
+| 2026-12-22 | On Mac the Kept mark is at the left of the sidebar, below the vault name. The artboards show it at the top right of the sidebar. | Owner feedback. |
 
 ## Open: ask the owner before building
 

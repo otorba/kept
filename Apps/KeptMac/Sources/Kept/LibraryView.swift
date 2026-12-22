@@ -143,15 +143,6 @@ struct LibraryView: View {
             Palette.border.frame(width: 1)
             content(groups, plan: plan)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay(alignment: .top) {
-                    // Centered in the title bar strip, level with the window buttons.
-                    HStack(spacing: 6) {
-                        KeptMark(size: 18)
-                        Text("Kept").bold()
-                    }
-                    .frame(height: 32).frame(maxHeight: .infinity, alignment: .top)
-                    .ignoresSafeArea(edges: .top).allowsHitTesting(false)
-                }
         }
         .background(Palette.window.ignoresSafeArea())
         #endif
@@ -222,6 +213,11 @@ struct LibraryView: View {
                 .padding(8).panel(radius: 9)
             }
             .help("Vault settings")
+            HStack(spacing: 6) {
+                KeptMark(size: 18)
+                Text("Kept").bold()
+            }
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     sidebarButton("Review", entry: nil, page: .review, count: plan.cards.count)
