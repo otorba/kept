@@ -99,6 +99,8 @@ case ${0:t} in
         if [[ $scenario == renewal && "$*" != *available* ]]; then exit 0; fi
         case $scenario in
           absent) ;;
+          # An idle paired phone reports "available (paired)".
+          idle) if [[ "$*" == *"State BEGINSWITH 'available'"* ]]; then echo phone1; fi ;;
           wrongPhone) echo phone2 ;;
           multiple) printf 'phone1\nphone2\n' ;;
           *) echo phone1 ;;
@@ -127,7 +129,7 @@ version="$macApp/Contents/version"
 export scenario
 export legacyProducts=no
 export expectedVersion=committed
-for scenario in failing pluginTestFailure brokenIOS rejected check absent multiple unrelated linked locked other disconnected ready disabled pluginFailure unpushed retry; do
+for scenario in failing pluginTestFailure brokenIOS rejected check absent multiple unrelated linked locked other disconnected ready idle disabled pluginFailure unpushed retry; do
     echo previous > "$version"
     echo previous > "$pluginRoot/bin/KeptMCP"
     chmod +x "$pluginRoot/bin/KeptMCP"
@@ -157,7 +159,7 @@ for scenario in failing pluginTestFailure brokenIOS rejected check absent multip
         check) expected=$tests,phone-build; installed=previous ;;
         unrelated|linked) installed=previous ;;
         disconnected) expected+=,phone-build ;;
-        ready|pluginFailure) expected+=,phone-build,install ;;
+        ready|idle|pluginFailure) expected+=,phone-build,install ;;
         disabled) expected=$tests,push,phone-build,install ;;
         unpushed) expected=$tests; installed=previous ;;
         retry) expected=$tests,plugin,phone-build,install ;;

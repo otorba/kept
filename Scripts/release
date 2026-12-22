@@ -107,7 +107,7 @@ skipPhone() {
 }
 
 phones=$(xcrun devicectl list devices --timeout 10 --hide-headers --hide-default-columns \
-    --columns UDID --filter "Fidelity == 'physical' AND (State == 'connected' OR State == 'available') AND Model BEGINSWITH 'iPhone'") \
+    --columns UDID --filter "Fidelity == 'physical' AND (State == 'connected' OR State BEGINSWITH 'available') AND Model BEGINSWITH 'iPhone'") \
     || skipPhone "Xcode could not list devices."
 devices=(${=phones})
 (( ${#devices} == 1 )) || skipPhone "Connect exactly one iPhone."
