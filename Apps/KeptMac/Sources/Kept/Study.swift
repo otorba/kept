@@ -189,6 +189,12 @@ final class Practice {
         context = card.missingTerm(startingAt: Int.random(in: 0...card.examples.count))
     }
 
+    /// Ignores a slot that the current question does not have.
+    func choose(_ index: Int) {
+        guard options.indices.contains(index) else { return }
+        check(options[index])
+    }
+
     func check(_ text: String) {
         guard introductions.isEmpty, let current, response == nil else { return }
         answerMS = started.duration(to: .now).milliseconds

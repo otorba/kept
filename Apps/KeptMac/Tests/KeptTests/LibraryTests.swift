@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import KeptCore
+import SwiftUI
 import Testing
 import UserNotifications
 @testable import Kept
@@ -598,6 +599,58 @@ import UserNotifications
         let event = try #require(library.vault.readProgress().first?.event)
         #expect(event.kind == .review(.good))
         #expect(event.attempt?.outcome == .overridden)
+    }
+
+    /// The answer buttons are reused, so a shortcut must never submit an earlier question's option.
+    @Test(arguments: [StudyMode.learn, .study])
+    func numberKeysAnswerTheVisibleOption(mode: StudyMode) async throws {
+        let library = try await makeLibrary()
+        let cards = try CardImport.delimited((1...16).map { "term\($0),definition \($0)" }.joined(separator: "\n"))
+        let entry = try await library.save(CardSet(title: "Words", kind: .vocabulary, cards: cards), replacing: nil)
+        let session = Practice(library: library, entry: entry, mode: mode)
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 1000, height: 800), styleMask: .titled,
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: PracticeView(session: session, finish: {}))
+        defer { window.close() }
+        func keyDown(_ key: String, code: UInt16) throws -> NSEvent {
+            try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                          windowNumber: window.windowNumber, context: nil, characters: key,
+                                          charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+        }
+        func press(_ key: String, code: UInt16) async throws {
+            let event = try keyDown(key, code: code)
+            // The shortcut appears once SwiftUI has drawn the question.
+            var handled = window.performKeyEquivalent(with: event)
+            for _ in 0..<40 where !handled {
+                try await Task.sleep(for: .milliseconds(50))
+                handled = window.performKeyEquivalent(with: event)
+            }
+            try #require(handled, "Key \(key) ignored")
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        var history: [[String]] = []
+        while history.count < 40, session.current != nil {
+            while !session.introductions.isEmpty { try await press(" ", code: 49) }
+            guard !session.options.isEmpty else {
+                session.check(session.current?.front ?? "")
+                try await session.advance()
+                try await Task.sleep(for: .milliseconds(100))
+                continue
+            }
+            history.append(session.options)
+            if session.statement != nil {
+                _ = window.performKeyEquivalent(with: try keyDown("3", code: 20))
+                #expect(session.response == nil, "Slot 3 answered a true or false question")
+            }
+            // Prefer the slots that a true or false question removes.
+            let index = session.options.count - 1 - history.count % 2
+            try await press(String(index + 1), code: [18, 19, 20, 21][index])
+            #expect(session.response == session.options[index], "Slot \(index + 1) sent \(session.response ?? "nothing") after \(history.suffix(3))")
+            try await press(" ", code: 49)
+        }
     }
 
     @Test func soundCuesArePlayable() throws {

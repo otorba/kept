@@ -172,7 +172,8 @@ struct PracticeView: View {
             ForEach(session.options.enumerated(), id: \.offset) { index, text in
                 let right = session.response != nil && (session.statement?.answer ?? card.front) == text
                 let wrong = !right && session.response == text
-                Button { session.check(text) } label: {
+                // A shortcut can outlive its question, so look the option up when it fires.
+                Button { session.choose(index) } label: {
                     HStack(spacing: 12) {
                         if !compact { Text("\(index + 1)").frame(width: 24, height: 24).panel(radius: 6) }
                         Text(text).font(.system(size: compact ? 18 : 16, weight: compact ? .semibold : .medium))
