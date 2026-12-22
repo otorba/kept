@@ -127,7 +127,7 @@ else
         -showBuildSettings -json | jq -c '.[] | select(.target == "Kept") | .buildSettings')
     team=$(jq -r '.DEVELOPMENT_TEAM // empty' <<< "$settings")
     bundle=$(jq -r '.PRODUCT_BUNDLE_IDENTIFIER // empty' <<< "$settings")
-    [[ -n $team && -n $bundle ]] || skipPhone "Select your Personal Team in Xcode."
+    [[ -n $team && -n $bundle ]] || skipPhone "Set your signing team in Apps/KeptiOS/Local.xcconfig."
 fi
 xcrun devicectl device info apps --device "$phone" --timeout 10 --quiet --json-output - \
     --filter "bundleIdentifier == '$bundle'" |

@@ -20,7 +20,15 @@ make -C Apps/KeptMac app
 ## iPhone
 
 Open `Apps/KeptiOS/Kept.xcodeproj` in Xcode and run the Kept scheme. For a physical
-iPhone, select your signing team. Xcode places development apps in build folders
+iPhone, put your signing settings in `Apps/KeptiOS/Local.xcconfig`, which Git ignores:
+
+```
+DEVELOPMENT_TEAM = <team ID>
+PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*] = <your bundle ID>
+```
+
+Selecting a team in Xcode writes it to the tracked project file instead.
+Xcode places development apps in build folders
 ending in `.noindex` so Spotlight only shows the installed Mac release.
 The Kept scheme also removes the Mac development build from Launch Services after building.
 To share a vault, choose a synced folder available in both Finder and Files. The folder
